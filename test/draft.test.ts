@@ -15,6 +15,17 @@ function stores() {
   return { sessionStorage, localStorage };
 }
 
+test("draft persists bounded payment proof metadata without file or URL fields", () => {
+  const { sessionStorage, localStorage } = stores();
+  const payment = { methodId: "gcash", proof: { path: "proofs/receipt.jpg", mime: "image/jpeg", bytes: 1234 } };
+  saveDraft({ ...draft, payment });
+  const raw = localStorage.getItem("pc.booking.draft.v1.recovery")!;
+  assert.deepEqual(loadDraft()?.payment, payment);
+  assert.equal(raw.includes("blob:"), false);
+  assert.equal(raw.includes("signedUrl"), false);
+  assert.equal(sessionStorage.getItem("pc.booking.draft.v1"), raw);
+});
+
 test("draft recovers across tabs and clears both copies", () => {
   const { sessionStorage, localStorage } = stores();
   saveDraft(draft);

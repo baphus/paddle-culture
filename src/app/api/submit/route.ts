@@ -6,7 +6,7 @@ import { LaneError, err } from "@/lib/booking/errors";
 import { assertSlotsOpen } from "@/lib/booking/hours";
 import { matchingSlotRows } from "@/lib/booking/availability";
 import { recalculateTotal } from "@/lib/booking/pricing";
-import { discardProofObject, verifyProofFile } from "@/lib/booking/proof";
+import { verifyProofFile } from "@/lib/booking/proof";
 import { reclaimHolds } from "@/lib/booking/hold-owner";
 import { isBookableSlot, isOnSlotGrid } from "@/lib/booking/slots";
 import {
@@ -34,10 +34,6 @@ const IMMEDIATE_DRAIN_BUDGET_MS = 5_000;
 // runs as one Postgres transaction (READ COMMITTED + FOR UPDATE row locks +
 // unique indexes) server-side.
 export async function POST(request: Request) {
-  // Tracked so a terminal failure can best-effort delete the orphan proof
-  // object this customer uploaded (finding #8). Set once the proof verifies.
-  let uploadedProofPath: string | null = null;
-  let proofAttached = false;
   try {
     const parsed = submitBodySchema.safeParse(await request.json());
     if (!parsed.success) {
@@ -56,7 +52,6 @@ export async function POST(request: Request) {
 
     // Storage I/O before the transaction — proof files are immutable.
     const proof = await verifyProofFile(body.proof);
-    uploadedProofPath = proof.path;
     const email = body.customer.email.toLowerCase();
 
     // ── Load + validate holds ──────────────────────────────────────────────
@@ -75,7 +70,6 @@ export async function POST(request: Request) {
       // POST /api/holds/reclaim; the pairs are re-validated below and
       // holds_court_slot_unique_idx arbitrates the insert.
       if (!body.ownerToken) {
-        void discardProofObject(proof.path);
         return err(
           "HOLD_INVALID",
           "One or more holds are missing or expired. Re-select your slots.",
@@ -87,9 +81,6 @@ export async function POST(request: Request) {
         holdTokens: body.holdTokens,
       });
       if (!reclaimed.ok) {
-        if (reclaimed.status === 409 || reclaimed.code === "RECLAIM_EXPIRED" || reclaimed.code === "SLOT_TAKEN") {
-          void discardProofObject(proof.path);
-        }
         return err(reclaimed.code, reclaimed.message, reclaimed.status);
       }
       holdRows = reclaimed.rows as typeof holdRows;
@@ -106,7 +97,6 @@ export async function POST(request: Request) {
 
     for (const p of slotPairs) {
       if (!isOnSlotGrid(p.start) || !isBookableSlot(p.start)) {
-        void discardProofObject(proof.path);
         return err("SLOT_INVALID", "A held slot is no longer bookable.", 422);
       }
     }
@@ -134,7 +124,6 @@ export async function POST(request: Request) {
         source: "submit_preflight",
         matches: matchingClashRows,
       });
-      void discardProofObject(proof.path);
       return err(
         "SLOT_TAKEN",
         "A selected slot was just taken. Please pick another time.",
@@ -240,10 +229,6 @@ export async function POST(request: Request) {
       const rpcError = lastRpcError ?? { message: "unknown" };
       const msg = rpcError.message ?? "";
       if (msg.includes("HOLD_INVALID")) {
-        // Terminal: the customer must re-hold and restart, so this proof can
-        // never be attached. Drop the orphan object now instead of leaving it
-        // for the 90-day prune (finding #8).
-        void discardProofObject(proof.path);
         return err("HOLD_INVALID", "One or more holds are missing or expired. Re-select your slots.", 409);
       }
       if (msg.includes("PROOF_ALREADY_USED")) {
@@ -262,7 +247,6 @@ export async function POST(request: Request) {
           explicit: msg.includes("SLOT_TAKEN"),
           slots: slotPairs.map((p) => ({ courtId: p.courtId, slotStart: p.start.toISOString() })),
         });
-        void discardProofObject(proof.path);
         return err("SLOT_TAKEN", "A selected slot was just taken. Please pick another time.", 409);
       }
       if (msg.includes("IDEMPOTENCY_IN_PROGRESS")) {
@@ -283,9 +267,6 @@ export async function POST(request: Request) {
       // the UI softens "we emailed you" to "arriving shortly" in that case.
       emailDeferred: false,
     };
-    // The proof is now owned by a booking row — never delete it as an orphan.
-    proofAttached = true;
-
     if (!response.deduped) {
       // Try to deliver the confirmation before responding, so a healthy mailer
       // means the customer's email is genuinely sent when they see the
@@ -304,9 +285,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json(response, { status: response.deduped ? 200 : 201 });
   } catch (e) {
-    // Unexpected failure after the proof verified but before it was attached:
-    // the object is an orphan. Best-effort delete (never throws).
-    if (uploadedProofPath && !proofAttached) void discardProofObject(uploadedProofPath);
     if (e instanceof LaneError) return err(e.code, e.message, e.status);
     console.error("submit failed", e);
     Sentry.captureException(e);

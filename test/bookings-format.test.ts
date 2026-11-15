@@ -1,5 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { formatDateBooked } from "../src/lib/admin/bookings";
+
+test("formatDateBooked uses Manila time across UTC date rollover", () => {
+  assert.equal(formatDateBooked("2026-11-15T06:35:00Z"), "Nov 15, 2026 · 2:35 PM");
+  assert.equal(formatDateBooked("2026-11-14T16:05:00Z"), "Nov 15, 2026 · 12:05 AM");
+  assert.equal(formatDateBooked("invalid"), "—");
+});
 
 // ------------------------------------------------------------------ helpers
 

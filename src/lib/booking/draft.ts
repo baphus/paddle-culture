@@ -27,6 +27,11 @@ const DRAFT_TTL_MS = 40 * 60 * 1000;
 
 export type DraftStep = "select" | "details" | "review" | "payment";
 
+export interface PaymentDraft {
+  methodId: string;
+  proof: { path: string; mime: string; bytes: number } | null;
+}
+
 export interface BookingDraft {
   /** Bumped whenever the shape changes; older drafts are discarded. */
   v: 1;
@@ -47,6 +52,7 @@ export interface BookingDraft {
   paddleQty: number;
   ball: boolean;
   details: DetailsValues | null;
+  payment?: PaymentDraft;
   idempotencyKey: string | null;
   /** Set when a draft was restored after a reload, so the UI can say so. */
   restored?: boolean;

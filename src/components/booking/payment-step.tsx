@@ -18,12 +18,12 @@ import {
   PAYMENT_METHODS,
   PAYMENT_NOTE,
   PAYMENT_INSTRUCTION,
-  type PaymentMethod,
 } from "@/lib/payment-methods";
 import { PROOF_CLIENT_ACCEPT, precheckProofFile } from "@/lib/proof-client";
 import { cn } from "@/lib/utils";
 import { LoadingAnimation } from "@/components/ui/loading-animation";
 import type { DetailsValues } from "./details-form";
+import type { PaymentDraft } from "@/lib/booking/draft";
 
 export interface BookingSummary {
   courtNames: string[];
@@ -45,6 +45,7 @@ const SUBMIT_ERROR_FRIENDLY: Record<string, string> = {
   HOLD_NOT_FOUND: "We couldn't find any saved slots for this session.",
   PROOF_NOT_FOUND: "Payment proof upload didn't finish. Upload it again.",
   PROOF_MISMATCH: "Proof details don't match the uploaded file. Upload it again.",
+  PROOF_PATH_REJECTED: "Payment proof path is invalid. Upload it again.",
   PROOF_ALREADY_USED: "This proof was already used for another booking.",
   PROOF_TYPE_REJECTED: "Proof must be JPG, PNG, or WebP.",
   PROOF_TOO_LARGE: "Proof file exceeds 5MB.",
@@ -77,6 +78,9 @@ export default function PaymentStep({
   ownerToken,
   summary,
   details,
+  payment,
+  onPaymentChange,
+  onReselect,
   busy,
   setBusy,
   onBack,
@@ -88,6 +92,9 @@ export default function PaymentStep({
   ownerToken?: string;
   summary: BookingSummary;
   details: DetailsValues;
+  payment: PaymentDraft;
+  onPaymentChange: (payment: PaymentDraft) => void;
+  onReselect: () => void;
   busy: boolean;
   setBusy: (b: boolean) => void;
   onBack: () => void;
@@ -101,12 +108,21 @@ export default function PaymentStep({
   /** Called after a successful reclaim with the hold's refreshed tokens. */
   onHoldReclaimed: (hold: { tokens: string[]; deadlineMs: number; expiresAt: string }) => void;
 }) {
-  const [methodId, setMethodId] = useState<PaymentMethod["id"]>("gcash");
+  const methodId = typeof payment?.methodId === "string" && PAYMENT_METHODS.some((m) => m.id === payment.methodId)
+    ? payment.methodId
+    : PAYMENT_METHODS[0]!.id;
+  const proof = payment?.proof &&
+    typeof payment.proof.path === "string" &&
+    typeof payment.proof.mime === "string" &&
+    Number.isSafeInteger(payment.proof.bytes) &&
+    payment.proof.bytes > 0
+    ? payment.proof
+    : null;
+  const setProof = (proof: PaymentDraft["proof"]) => onPaymentChange({ ...payment, proof });
   const [qrMissing, setQrMissing] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileSize, setFileSize] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [proof, setProof] = useState<{ path: string; mime: string; bytes: number } | null>(null);
   const [uploading, setUploading] = useState(false);
   // The last file the customer picked. Kept in memory (never persisted) so that
   // after a hold reclaim we can re-mint a URL and re-upload in one tap instead
@@ -168,7 +184,6 @@ export default function PaymentStep({
     }
 
     setUploading(true);
-    setProof(null);
     setFileName(file.name);
     setFileSize(file.size);
     setPendingFile(file);
@@ -213,7 +228,7 @@ export default function PaymentStep({
         // A finished window or a slot someone else took is terminal: send them
         // back to pick again rather than leaving a dead button.
         if (e.code === "RECLAIM_EXPIRED" || e.code === "SLOT_TAKEN" || e.code === "HOLD_NOT_FOUND") {
-          onHoldExpired();
+          onReselect();
         }
         return;
       }
@@ -233,9 +248,8 @@ export default function PaymentStep({
           ? "Your slots are held again — 10 minutes to finish."
           : "Hold extended — 10 more minutes.",
       );
-      // Re-upload in the background: the old proof path was minted against the
-      // old tokens, and a revived hold has brand-new ones.
-      if (pendingFile) {
+      // Stored proof is verified independently of hold tokens at submit.
+      if (pendingFile && !proof) {
         setUploading(true);
         try {
           const result = await uploadFile(
@@ -299,7 +313,11 @@ export default function PaymentStep({
 
       if (!res.ok) {
         const e = await readErrorMessage(res, "Submission failed.");
-        if (e.code === "HOLD_INVALID") onHoldExpired();
+        if (["PROOF_NOT_FOUND", "PROOF_MISMATCH", "PROOF_ALREADY_USED", "PROOF_PATH_REJECTED", "PROOF_TYPE_REJECTED", "PROOF_TOO_LARGE"].includes(e.code ?? "")) {
+          setProof(null);
+        }
+        if (e.code === "HOLD_INVALID" || e.code === "RECLAIM_EXPIRED" || e.code === "HOLD_NOT_FOUND") onHoldExpired();
+        if (["SLOT_TAKEN", "SLOT_INVALID", "SLOT_CLOSED"].includes(e.code ?? "")) onReselect();
         toast.error(friendlySubmitError(e.code, e.message), { duration: 8000 });
         return;
       }
@@ -380,8 +398,13 @@ export default function PaymentStep({
           <p className="mt-1 leading-relaxed">
             {canReclaim
               ? "Your 10-minute hold ran out while you were paying. Tap below to hold the same times again for another 10 minutes — your payment screenshot stays with us."
-              : "The booking window for these times has passed. Please pick your times again — if you've already sent the payment, contact us with your reference and we'll match it up."}
+              : "Choose available times again. Your details and uploaded receipt are saved. If you already paid, do not pay again."}
           </p>
+          {!canReclaim && (
+            <button type="button" onClick={onReselect} disabled={reclaimerBusy} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-flame px-5 text-sm font-bold text-white disabled:opacity-50">
+              Choose available times
+            </button>
+          )}
           {canReclaim && (
             <button
               type="button"
@@ -414,7 +437,7 @@ export default function PaymentStep({
               1. Choose Payment Method
             </h2>
             <p className="mt-1 text-xs text-warm-muted sm:text-sm">
-              We accept instant GCash transfers and online bank deposits.
+              GCash payment alone does not confirm your booking. Submit your booking for review before your hold expires.
             </p>
           </div>
           <div className="hidden size-10 items-center justify-center rounded-2xl bg-oat text-pine sm:flex">
@@ -431,7 +454,7 @@ export default function PaymentStep({
                 key={m.id}
                 type="button"
                 onClick={() => {
-                  setMethodId(m.id);
+                  onPaymentChange({ ...payment, methodId: m.id });
                   setQrMissing(false);
                 }}
                 className={cn(
@@ -539,6 +562,12 @@ export default function PaymentStep({
                 <LoadingAnimation size="default" label="Uploading payment proof" />
                 <span className="text-sm font-bold text-ink">Uploading proof to secure vault…</span>
                 <span className="text-xs text-warm-muted">Please keep this window open</span>
+              </div>
+            ) : proof && !previewUrl ? (
+              <div className="flex flex-col items-center gap-2 text-sm text-ink">
+                <FileCheck2 className="size-6 text-live-dot" />
+                <span className="font-bold">Uploaded receipt restored</span>
+                <span className="text-xs text-warm-muted">Tap to replace. Availability will be checked when you submit.</span>
               </div>
             ) : proof && previewUrl ? (
               <div className="flex flex-col sm:flex-row items-center gap-4">

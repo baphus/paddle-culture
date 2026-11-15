@@ -24,7 +24,7 @@ import {
 import { formatCountdown, formatSummaryDateRange, formatSlotRangesWithDates, type CourtOption, type CourtSlotGroup } from "@/lib/courts";
 import { calculatePaddleRentalTotal, courtRateForSlot, FALLBACK_RATES, peso, type DisplayRates } from "@/lib/pricing-display";
 import { cn } from "@/lib/utils";
-import { clearDraft, loadDraft, newOwnerToken, saveDraft, type BookingDraft } from "@/lib/booking/draft";
+import { clearDraft, loadDraft, newOwnerToken, saveDraft, type BookingDraft, type PaymentDraft } from "@/lib/booking/draft";
 import { HOLD_GRACE_MINUTES } from "@/lib/booking/constants";
 import ConfirmationStep from "./confirmation-step";
 import DetailsForm, { type DetailsValues } from "./details-form";
@@ -183,6 +183,7 @@ export default function BookingFlow({
   const [livePaddleQty, setLivePaddleQty] = useState(0);
   const [liveBall, setLiveBall] = useState(false);
   const [details, setDetails] = useState<DetailsValues | null>(null);
+  const [payment, setPayment] = useState<PaymentDraft>({ methodId: "gcash", proof: null });
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // True while the review step is POSTing /api/holds to start the 10-minute window.
@@ -217,6 +218,7 @@ export default function BookingFlow({
       setLivePaddleQty(draft.paddleQty);
       setLiveBall(draft.ball);
       setDetails(draft.details);
+      setPayment(draft.payment ?? { methodId: "gcash", proof: null });
       setIdempotencyKey(draft.idempotencyKey);
       const draftStep = draft.step === "review" && draft.details
         ? "review"
@@ -259,6 +261,7 @@ export default function BookingFlow({
       paddleQty: livePaddleQty,
       ball: liveBall,
       details,
+      payment,
       idempotencyKey,
     });
   }, [
@@ -272,6 +275,7 @@ export default function BookingFlow({
     livePaddleQty,
     liveBall,
     details,
+    payment,
     idempotencyKey,
     ready,
   ]);
@@ -342,11 +346,6 @@ export default function BookingFlow({
             }
           : prev,
       );
-      // A revived hold has brand-new tokens. The old idempotency key belonged
-      // to a submit attempt against the dead tokens; reusing it could return a
-      // prior result (or IDEMPOTENCY_IN_PROGRESS) for what is now a different
-      // hold. Mint a fresh key so this attempt is its own submission.
-      setIdempotencyKey(crypto.randomUUID());
       setError(null);
     },
     [],
@@ -359,7 +358,7 @@ export default function BookingFlow({
   // "Continue to Payment" creates a fresh hold, so no reclaim dance is needed.
   const restoredRan = useRef(false);
   useEffect(() => {
-    if (restoredRan.current) return;
+    if (!ready || restoredRan.current) return;
     restoredRan.current = true;
     const restoredHold = restoredDraft?.hold;
     if (!restoredHold || !restoredDraft?.details) return;
@@ -383,13 +382,15 @@ export default function BookingFlow({
             | { error?: { code?: string } }
             | null;
           const code = body?.error?.code;
-          setHold(null);
-          setError(
-            code === "SLOT_TAKEN"
-              ? "Someone else took one of your slots while you were away. Please pick a different time."
-              : "Your slots were released while you were away. Please pick your times again — if you've already sent the payment, contact us with your reference.",
-          );
-          setStep("select");
+          if (code === "SLOT_TAKEN" || code === "RECLAIM_EXPIRED" || code === "HOLD_NOT_FOUND") {
+            setHold(null);
+            setSelectedSlots([]);
+            setSlotGroups([]);
+            setError("Your slots are no longer available. Choose available times again. Your details and uploaded receipt are saved; a payment alone is not a booking confirmation.");
+            setStep("select");
+          } else {
+            setError("Could not restore your slots. Check your connection and try again.");
+          }
           return;
         }
         const body = (await res.json()) as {
@@ -409,7 +410,7 @@ export default function BookingFlow({
       .catch(() => {
         // Offline: leave the payment step up; the restore button is there.
       });
-  }, [restoredDraft, handleHoldReclaimed]);
+  }, [ready, restoredDraft, handleHoldReclaimed]);
 
   /**
    * Step 1 reset its attempt (Back, Cancel, Clear, date change). The wizard
@@ -570,7 +571,7 @@ export default function BookingFlow({
         slotStarts: slotGroups.flatMap((g) => g.slotStarts).sort(),
         ownerToken,
       });
-      setIdempotencyKey(crypto.randomUUID());
+      setIdempotencyKey((key) => key ?? crypto.randomUUID());
       toast.success("Slots held for 10 minutes — complete your payment before the timer ends.");
       setStep("payment");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -635,6 +636,7 @@ export default function BookingFlow({
     setLivePaddleQty(0);
     setLiveBall(false);
     setDetails(null);
+    setPayment({ methodId: "gcash", proof: null });
     setIdempotencyKey(null);
     setResult(null);
     setError(null);
@@ -933,7 +935,7 @@ export default function BookingFlow({
                       role="status"
                       className="mt-3 rounded-2xl border border-flame/40 bg-flame-light/30 px-4 py-3 text-xs sm:text-sm font-semibold text-flame"
                     >
-                      Your slot is not reserved yet. Continue to payment to hold it for 10 minutes while you pay.
+                      Your slot is not reserved yet. Continue to payment to hold it for 10 minutes. If you already paid, do not pay again; use your existing receipt.
                     </p>
                   )}
 
@@ -1014,6 +1016,15 @@ export default function BookingFlow({
                       new Date(hold.expiresAt).getTime() + HOLD_GRACE_MINUTES * 60_000,
                   }}
                   details={details}
+                  payment={payment}
+                  onPaymentChange={setPayment}
+                  onReselect={() => {
+                    setHold(null);
+                    setSelectedSlots([]);
+                    setSlotGroups([]);
+                    setError("Your slots are no longer available. Choose available times again. Your details and uploaded receipt are saved; a payment alone is not a booking confirmation.");
+                    setStep("select");
+                  }}
                   busy={submitting}
                   setBusy={setSubmitting}
                   onBack={() => {

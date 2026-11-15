@@ -136,6 +136,12 @@ function hourLabelMinutes(h: number, min: number): string {
  * (two courts, same hour), sorts, and merges runs of consecutive hours —
  * ["1:00PM–5:00PM", "5:00PM–6:00PM"].
  */
+export function formatDateBooked(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return `${date.toLocaleDateString("en-US", { timeZone: MANILA_TZ, month: "short", day: "numeric", year: "numeric" })} · ${date.toLocaleTimeString("en-US", { timeZone: MANILA_TZ, hour: "numeric", minute: "2-digit", hour12: true })}`;
+}
+
 /** Manila calendar date, rendered as "October 19, 2026" (UTC-pinned, no drift). */
 export function formatBookingDate(dateStr: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;

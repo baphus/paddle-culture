@@ -3,6 +3,9 @@ import { BOOKING_STATUSES, listBookings } from "@/lib/admin/bookings";
 import { requireAdmin } from "@/lib/admin/session";
 import PageHeader from "@/components/admin/page-header";
 import BookingsTable from "./bookings-table";
+import OccupancyGrid from "./occupancy-grid";
+import { getDailyOccupancy } from "@/lib/admin/occupancy";
+import { manilaDateToday } from "@/lib/admin/calendar";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +34,9 @@ export default async function BookingsPage({
   // The booking a notification pointed at — highlights + scrolls to its row.
   const focus = first(sp.focus).slice(0, 100);
   const requestedPage = Math.max(1, Number.parseInt(first(sp.page), 10) || 1);
+  const rawOccupancyDate = first(sp.occupancyDate);
+  const parsedDate = new Date(`${rawOccupancyDate}T00:00:00Z`);
+  const occupancyDate = /^\d{4}-\d{2}-\d{2}$/.test(rawOccupancyDate) && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString() === `${rawOccupancyDate}T00:00:00.000Z` ? rawOccupancyDate : manilaDateToday();
 
   let db;
   try {
@@ -66,6 +72,12 @@ export default async function BookingsPage({
   }
 
   const { rows, page, totalPages } = result;
+  let occupancy: Awaited<ReturnType<typeof getDailyOccupancy>> | null = null;
+  try {
+    occupancy = await getDailyOccupancy(db, occupancyDate);
+  } catch (err) {
+    console.error("[bookings] occupancy failed:", err);
+  }
 
   return (
     <div className="space-y-5">
@@ -75,9 +87,11 @@ export default async function BookingsPage({
         page={page}
         pageCount={totalPages}
         filters={{ q, status, from, to }}
+        occupancyDate={occupancyDate}
         focusId={focus}
         newBookingHref="/admin/bookings/new"
       />
+      {occupancy ? <OccupancyGrid date={occupancyDate} data={occupancy} /> : <p className="rounded-xl border p-4 text-sm text-destructive">Could not load daily occupancy. Refresh the page to try again.</p>}
     </div>
   );
 }

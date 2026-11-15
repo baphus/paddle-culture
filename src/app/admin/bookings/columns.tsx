@@ -2,7 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { BookingStatusBadge } from "@/components/admin/status-badge";
-import { formatBookingDateRange, type BookingDetail } from "@/lib/admin/bookings";
+import { formatBookingDateRange, formatDateBooked, type BookingDetail } from "@/lib/admin/bookings";
 import { formatCourtSlotGroup } from "@/lib/courts";
 import BookingActions from "./booking-actions";
 
@@ -61,6 +61,16 @@ export const columns: ColumnDef<BookingDetail>[] = [
     cell: ({ row }) => (
       <span className="text-sm text-muted-foreground">
         {formatBookingDateRange(row.original.date, row.original.slots.map((s) => s.slotStart))}
+      </span>
+    ),
+  },
+  {
+    accessorKey: "createdAt",
+    header: "Date booked",
+    enableSorting: false,
+    cell: ({ row }) => (
+      <span className="text-sm text-muted-foreground">
+        {formatDateBooked(row.original.createdAt)}
       </span>
     ),
   },

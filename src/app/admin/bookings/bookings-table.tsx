@@ -34,6 +34,7 @@ export default function BookingsTable({
   filters,
   focusId,
   newBookingHref,
+  occupancyDate,
 }: {
   rows: BookingDetail[];
   page: number;
@@ -42,6 +43,7 @@ export default function BookingsTable({
   /** Booking id to highlight + scroll to (from a notification click). */
   focusId?: string;
   newBookingHref: string;
+  occupancyDate: string;
 }) {
   const router = useRouter();
   const [q, setQ] = useState(filters.q);
@@ -57,6 +59,7 @@ export default function BookingsTable({
   function href(next: Partial<BookingsFilters> & { page?: number }): string {
     const merged = { ...filters, ...next };
     const params = new URLSearchParams();
+    params.set("occupancyDate", occupancyDate);
     if (merged.q) params.set("q", merged.q);
     if (merged.status && merged.status !== "all") params.set("status", merged.status);
     if (merged.from) params.set("from", merged.from);

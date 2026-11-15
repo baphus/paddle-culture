@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { LoadingAnimation } from "@/components/ui/loading-animation";
 import { MAX_SLOTS_PER_BOOKING } from "@/lib/booking/constants";
+import { customerSlotDisplay, customerCellState } from "@/lib/booking/slot-display";
 import { clearDraft } from "@/lib/booking/draft";
 import { slotsForDate, isBookableSlot, isOvernightSlot } from "@/lib/booking/slots";
 import {
@@ -67,14 +68,7 @@ export interface HoldState {
   ownerToken?: string;
 }
 
-type CellState = "open" | "held" | "booked" | "closed" | "past";
-
-function cellState(slot: AvailabilitySlot): CellState {
-  if (slot.state === "held") return "held";
-  if (slot.state === "pending" || slot.state === "approved") return "booked";
-  if (!slot.bookable) return "closed";
-  return "open";
-}
+type CellState = "open" | "held" | "pending" | "approved" | "closed" | "past";
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
@@ -350,11 +344,11 @@ export default function Step1DateTime({
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [courtsKey]);
 
-  // Cell state per "courtId|slotIso" — computed once per availability payload
+  // Availability per cell; time cutoff is checked when the grid renders.
   const cellStates = useMemo(() => {
-    const m = new Map<string, CellState>();
+    const m = new Map<string, AvailabilitySlot>();
     for (const c of avail ?? []) {
-      for (const s of c.slots) m.set(`${c.courtId}|${s.start}`, cellState(s));
+      for (const s of c.slots) m.set(`${c.courtId}|${s.start}`, s);
     }
     return m;
   }, [avail]);
@@ -424,7 +418,8 @@ export default function Step1DateTime({
       // While loading: ended slots grey out, the current hour still shows open
       return isBookableSlot(new Date(iso)) ? "open" : "past";
     }
-    return cellStates.get(`${courtId}|${iso}`) ?? "closed";
+    const slot = cellStates.get(`${courtId}|${iso}`);
+    return slot ? customerCellState(iso, slot) : "closed";
   }
 
   // Whether a specific (court, slot) cell is selected
@@ -445,7 +440,7 @@ export default function Step1DateTime({
     if (cs !== "open") {
       const name = courts.find((c) => c.id === courtId)?.name ?? "Court";
       const reason =
-        cs === "booked" || cs === "held"
+        cs === "approved" || cs === "pending" || cs === "held"
           ? "is already taken"
           : cs === "past"
             ? "already started (future slots only)"
@@ -631,7 +626,7 @@ export default function Step1DateTime({
           </div>
 
           {/* Legend */}
-          <div className="flex items-center gap-4 px-4 pb-2.5 text-[11px] font-semibold text-warm-muted">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-2 text-xs font-semibold text-ink">
             <span className="flex items-center gap-1.5">
               <span className="size-3.5 rounded-full border-2 border-flame bg-flame inline-block" />
               Selected
@@ -640,11 +635,18 @@ export default function Step1DateTime({
               <span className="size-3.5 rounded-full border-2 border-flame/40 bg-flame/5 inline-block" />
               Available
             </span>
+            {([customerSlotDisplay("held"), customerSlotDisplay("approved")]).map((status) => (
+              <span key={status.label} className="flex items-center gap-1.5">
+                <span aria-hidden className={cn("size-3.5 rounded-full border", status.className)} />
+                {status.label}
+              </span>
+            ))}
             <span className="flex items-center gap-1.5">
-              <span className="size-3.5 rounded-full border-2 border-line-warm/30 bg-surface-dim/20 inline-block" />
-              Unavailable
+              <span aria-hidden className="size-3.5 rounded-full border border-stone-400 bg-stone-100" />
+              Closed
             </span>
           </div>
+          <p className="px-4 pb-2 text-xs text-ink">Held: another customer is completing a booking. The slot may reopen, but availability is not guaranteed.</p>
         </div>
 
         {/* Scrollable grid */}
@@ -715,17 +717,13 @@ export default function Step1DateTime({
                 {gridSlots.map((iso, idx) => {
                   const overnight = isOvernightSlot(new Date(iso));
                   const rowHasSelection = courtIds.some((id) => isCellSelected(iso, id));
-                  const allClosed = courtIds.every((id) => {
-                    const cs = slotStateForCourt(iso, id);
-                    return cs === "past" || cs === "closed" || cs === "booked" || cs === "held";
-                  });
 
                   return (
                     <Fragment key={iso}>
                       <tr
                         className={cn(
                           "border-b border-line-warm/30 transition-colors",
-                          rowHasSelection ? "bg-flame/5" : allClosed ? "opacity-60" : "hover:bg-oat/40",
+                          rowHasSelection ? "bg-flame/5" : "hover:bg-oat/40",
                         )}
                       >
                         {/* Time label */}
@@ -755,16 +753,18 @@ export default function Step1DateTime({
                           return (
                               <td key={court.id} className="py-2 px-2 text-center">
                                 {cs === "past" || cs === "closed" ? (
-                                  <div className="flex items-center justify-center" aria-label="Unavailable">
-                                    <div className="size-8 rounded-full border-2 border-line-warm/20 bg-surface-dim/10 flex items-center justify-center">
-                                      <X className="size-3.5 text-warm-muted/40" strokeWidth={2.5} />
-                                    </div>
+                                  <div className="flex flex-col items-center gap-0.5">
+                                    <span aria-hidden className="flex size-8 items-center justify-center rounded-full border-2 border-stone-400 bg-stone-100 text-stone-800">
+                                      <X className="size-3.5" strokeWidth={2.5} />
+                                    </span>
+                                    <span className="text-xs font-semibold leading-tight text-ink">Closed</span>
                                   </div>
-                                ) : cs === "booked" || cs === "held" ? (
-                                  <div className="flex items-center justify-center" aria-label="Booked">
-                                    <div className="size-8 rounded-full border-2 border-line-warm/30 bg-surface-dim/20 flex items-center justify-center">
-                                      <X className="size-3.5 text-warm-muted/50" strokeWidth={2.5} />
-                                    </div>
+                                ) : cs === "approved" || cs === "pending" || cs === "held" ? (
+                                  <div className="flex flex-col items-center gap-0.5">
+                                    <span aria-hidden className={cn("flex size-8 items-center justify-center rounded-full border-2", customerSlotDisplay(cs).className)}>
+                                      <X className="size-3.5" strokeWidth={2.5} />
+                                    </span>
+                                    <span className="text-xs font-semibold leading-tight text-ink">{customerSlotDisplay(cs).label}</span>
                                   </div>
                                 ) : (
                                   <button
@@ -792,7 +792,7 @@ export default function Step1DateTime({
                                       )}
                                       aria-hidden
                                     >
-                                      {configuredRate ? peso(configuredRate.amount) : "—"}
+                                      {isSel ? "Selected" : configuredRate ? peso(configuredRate.amount) : "—"}
                                     </span>
                                   </button>
                                 )}

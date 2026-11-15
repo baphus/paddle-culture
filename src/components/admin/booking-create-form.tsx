@@ -36,6 +36,7 @@ import { PROOF_CLIENT_ACCEPT, precheckProofFile } from "@/lib/proof-client";
 import { formatSlotRange, slotDateShort } from "@/lib/courts";
 import { courtRateForSlot } from "@/lib/pricing-display";
 import { suggestEmailDomain } from "@/lib/booking/email";
+import { slotDisplay, unavailableSlotDisplay } from "@/lib/booking/slot-display";
 import { maxBookableDateStr, slotsForDate, isOvernightSlot } from "@/lib/booking/slots";
 
 // ── Shapes mirrored from the server (no server-only imports here) ────────────
@@ -588,9 +589,7 @@ export default function BookingCreateForm({
                 />
               )}
               <p className="mt-3 text-xs text-muted-foreground">
-                {picked.length}/{MAX_SLOTS} slots selected. Held slots show as
-                unavailable; creating a booking over an active customer hold
-                releases it.
+                {picked.length}/{MAX_SLOTS} slots selected. Held: another customer is completing a booking. The slot may reopen, but availability is not guaranteed. Creating a booking over an active customer hold releases it.
               </p>
             </CardContent>
           </Card>
@@ -927,12 +926,15 @@ function SlotGrid({
   loading: boolean;
 }) {
   return (
-    <div
-      className={cn(
-        "overflow-x-auto rounded-lg border border-border/70 bg-muted/40 p-2",
-        loading && "opacity-60",
-      )}
-    >
+    <div className="overflow-x-auto rounded-lg border border-border/70 bg-muted/40 p-2" aria-busy={loading}>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 pb-2 text-xs font-medium">
+        <span>Available</span>
+        <span className="rounded border border-primary bg-primary px-1 text-primary-foreground">Selected</span>
+        {Object.values(slotDisplay).map((status) => (
+          <span key={status.label} className={cn("rounded border px-1", status.className)}>{status.label}</span>
+        ))}
+        <span>Closed</span>
+      </div>
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-border">
@@ -964,23 +966,12 @@ function SlotGrid({
                 const free = slot?.bookable ?? false;
 
                 if (!free) {
-                  const label =
-                    slot?.state === "held"
-                      ? "Held by a customer"
-                      : slot?.state === "pending"
-                        ? "Pending booking"
-                        : slot?.state === "approved"
-                          ? "Booked"
-                          : "Closed";
+                  const status = unavailableSlotDisplay(slot);
                   return (
                     <td key={court.id} className="px-1 py-1 text-center">
-                      <div
-                        className="mx-auto flex size-7 items-center justify-center rounded-md border border-border/50 bg-muted"
-                        title={label}
-                        aria-label={label}
-                      >
-                        <X className="size-3 text-muted-foreground/60" />
-                      </div>
+                      <span className={cn("mx-auto inline-block max-w-24 rounded-md border px-1.5 py-1 text-xs font-semibold leading-tight", status?.className ?? "border-border bg-background text-foreground")}>
+                        {status?.label ?? "Closed"}
+                      </span>
                     </td>
                   );
                 }
@@ -991,15 +982,15 @@ function SlotGrid({
                       type="button"
                       onClick={() => onToggle(court, iso)}
                       aria-pressed={selected}
-                      aria-label={`${court.name} ${formatSlotRange(iso)}`}
+                      aria-label={`${court.name} ${formatSlotRange(iso)} - ${selected ? "Selected" : "Available"}`}
                       className={cn(
-                        "mx-auto flex size-7 items-center justify-center rounded-md border shadow-xs transition-colors",
+                        "mx-auto flex min-h-7 min-w-7 items-center justify-center rounded-md border px-1 text-xs font-semibold shadow-xs transition-colors",
                         selected
                           ? "border-primary bg-primary text-primary-foreground shadow-none"
                           : "border-border bg-background hover:border-primary/60 hover:bg-primary/15",
                       )}
                     >
-                      {selected && <Check className="size-3" strokeWidth={3} />}
+                      {selected && "Selected"}
                     </button>
                   </td>
                 );
