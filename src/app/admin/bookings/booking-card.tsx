@@ -9,7 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { BookingStatusBadge } from "@/components/admin/status-badge";
-import { formatBookingDateRange, formatDateBooked, type BookingDetail } from "@/lib/admin/bookings";
+import { formatBookingDateRange, formatDateBooked, formatBookingTimeSpan, type BookingDetail } from "@/lib/admin/bookings";
 import { formatCourtSlotGroup } from "@/lib/courts";
 import BookingActions from "./booking-actions";
 
@@ -47,8 +47,19 @@ export default function BookingCard({ booking }: { booking: BookingDetail }) {
         <div className="space-y-1">
           <Field label="Tracking no." value={booking.trackingCode || "—"} />
           <Field label="Courts" value={booking.courts || "—"} />
-          <Field label="Date" value={formatBookingDateRange(booking.date, booking.slots.map((s) => s.slotStart))} />
-          <Field label="Date booked" value={formatDateBooked(booking.createdAt)} />
+          <div className="flex justify-between gap-3">
+            <span className="shrink-0 text-muted-foreground">Play Date</span>
+            <div className="min-w-0 text-right">
+              <div>{formatBookingDateRange(booking.date, booking.slots.map((s) => s.slotStart))}</div>
+              <div>{formatBookingTimeSpan(booking.slots.map((s) => s.slotStart))}</div>
+            </div>
+          </div>
+          <div className="flex justify-between gap-3">
+            <span className="shrink-0 text-muted-foreground">Date booked</span>
+            <div className="text-right">
+              {formatDateBooked(booking.createdAt).split(" · ").map((part, i) => <div key={i}>{part}</div>)}
+            </div>
+          </div>
           <Field
             label={`${booking.slots.length} slots`}
             value={(() => {

@@ -2,7 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { BookingStatusBadge } from "@/components/admin/status-badge";
-import { formatBookingDateRange, formatDateBooked, type BookingDetail } from "@/lib/admin/bookings";
+import { formatBookingDateRange, formatDateBooked, formatBookingTimeSpan, type BookingDetail } from "@/lib/admin/bookings";
 import { formatCourtSlotGroup } from "@/lib/courts";
 import BookingActions from "./booking-actions";
 
@@ -57,21 +57,23 @@ export const columns: ColumnDef<BookingDetail>[] = [
   },
   {
     accessorKey: "date",
-    header: "Date",
+    header: "Play Date",
     cell: ({ row }) => (
-      <span className="text-sm text-muted-foreground">
-        {formatBookingDateRange(row.original.date, row.original.slots.map((s) => s.slotStart))}
-      </span>
+      <div className="text-sm text-muted-foreground">
+        <div>{formatBookingDateRange(row.original.date, row.original.slots.map((s) => s.slotStart))}</div>
+        <div>{formatBookingTimeSpan(row.original.slots.map((s) => s.slotStart))}</div>
+      </div>
     ),
   },
   {
     accessorKey: "createdAt",
     header: "Date booked",
-    enableSorting: false,
+    enableSorting: true,
+    sortingFn: (a, b) => new Date(a.original.createdAt).getTime() - new Date(b.original.createdAt).getTime(),
     cell: ({ row }) => (
-      <span className="text-sm text-muted-foreground">
-        {formatDateBooked(row.original.createdAt)}
-      </span>
+      <div className="text-sm text-muted-foreground">
+        {formatDateBooked(row.original.createdAt).split(" · ").map((part, i) => <div key={i}>{part}</div>)}
+      </div>
     ),
   },
   {

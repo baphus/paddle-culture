@@ -173,6 +173,19 @@ export function formatBookingDateRange(dateStr: string, slotStarts: string[]): s
     : formatBookingDate(dateStr);
 }
 
+export function formatBookingTimeSpan(slotStarts: string[]): string {
+  const times = slotStarts.map((s) => new Date(s).getTime()).filter(Number.isFinite).sort((a, b) => a - b);
+  if (!times.length) return "—";
+  const start = new Date(times[0]!);
+  const end = new Date(times[times.length - 1]! + 3_600_000);
+  const label = (date: Date) => {
+    const local = new TZDate(date, MANILA_TZ);
+    return hourLabelMinutes(local.getHours(), local.getMinutes());
+  };
+  const days = (Date.parse(`${manilaDateStr(end)}T00:00:00Z`) - Date.parse(`${manilaDateStr(start)}T00:00:00Z`)) / 86_400_000;
+  return `${label(start)}–${label(end)}${days ? ` (+${days} ${days === 1 ? "day" : "days"})` : ""}`;
+}
+
 export function formatSlotRanges(slotStarts: string[]): string[] {
   const ts = [...new Set(slotStarts.map((s) => new Date(s).getTime()))].sort(
     (a, b) => a - b,

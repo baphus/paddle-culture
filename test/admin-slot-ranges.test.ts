@@ -3,8 +3,17 @@ import assert from "node:assert/strict";
 import {
   formatBookingDate,
   formatBookingDateRange,
+  formatBookingTimeSpan,
   formatSlotRanges,
 } from "../src/lib/admin/bookings.ts";
+
+test("formatBookingTimeSpan spans gaps and marks later end dates", () => {
+  assert.equal(formatBookingTimeSpan([]), "—");
+  assert.equal(formatBookingTimeSpan(["invalid"]), "—");
+  assert.equal(formatBookingTimeSpan(["2026-10-19T09:00:00Z", "2026-10-19T05:00:00Z", "2026-10-19T05:00:00Z"]), "1:00PM–6:00PM");
+  assert.equal(formatBookingTimeSpan(["2026-10-19T15:00:00Z"]), "11:00PM–12:00AM (+1 day)");
+  assert.equal(formatBookingTimeSpan(["2026-10-19T05:00:00Z", "2026-10-21T05:00:00Z"]), "1:00PM–2:00PM (+2 days)");
+});
 
 // Manila is UTC+8, so 05:00Z = 1:00PM the same day.
 
