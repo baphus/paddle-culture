@@ -327,11 +327,16 @@ export async function listBookings(
   /** Apply the q / status / date-range filters to a bookings read. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function withFilters<T extends { ilike: any }>(query: T): T {
-    const escaped = params.q ? `%${escapeIlike(params.q)}%` : null;
+    const search = params.q.trim();
+    const escaped = search ? `%${escapeIlike(search)}%` : null;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let q: any = query;
     if (params.focusId) q = q.eq("id", params.focusId);
-    if (escaped) q = q.ilike("full_name", escaped);
+    if (escaped) {
+      q = /^[A-Za-z0-9]{5}$/.test(search)
+        ? q.or(`tracking_code.eq.${search.toUpperCase()},full_name.ilike.${escaped}`)
+        : q.ilike("full_name", escaped);
+    }
     if ((BOOKING_STATUSES as readonly string[]).includes(params.status)) q = q.eq("status", params.status);
     if (isDateFiltered) {
       q = q.gte("booking_slots.slot_start", lo).lt("booking_slots.slot_start", hi);

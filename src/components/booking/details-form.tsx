@@ -45,12 +45,14 @@ type DetailsFormFields = Pick<DetailsValues, "fullName" | "email" | "phone">;
 export default function DetailsForm({
   maxHours,
   defaultValues,
+  focusEmail,
   busy,
   onBack,
   onSubmit,
 }: {
   maxHours?: number;
   defaultValues?: Partial<DetailsValues>;
+  focusEmail?: boolean;
   busy: boolean;
   onBack: () => void;
   onSubmit: (values: DetailsValues) => void;
@@ -94,7 +96,7 @@ export default function DetailsForm({
               Player Information
             </h2>
             <p className="mt-1 text-xs text-warm-muted sm:text-sm">
-              Your booking confirmation and QR pass will be sent to this email.
+              We’ll use your email to send booking updates and your QR pass.
             </p>
           </div>
           <div className="hidden size-10 items-center justify-center rounded-2xl bg-oat text-pine sm:flex">
@@ -161,13 +163,19 @@ export default function DetailsForm({
           <div className="space-y-2 sm:col-span-2">
             <label htmlFor="email" className="flex items-center gap-1.5 text-xs font-bold text-pine">
               <Mail className="size-3.5 text-flame" />
-              <span>Email Address</span>
-              <span className="text-error">*</span>
+              <span>Email address</span>
+              <span className="text-error" aria-hidden="true">*</span>
             </label>
             <input
               id="email"
               type="email"
               autoComplete="email"
+              autoFocus={focusEmail}
+              aria-invalid={!!form.formState.errors.email}
+              required
+              aria-describedby={form.formState.errors.email ? "booking-email-error" : "booking-email-hint"}
+              autoCorrect="off"
+              spellCheck={false}
               placeholder="juan@example.com"
               {...form.register("email")}
               className={cn(
@@ -177,40 +185,36 @@ export default function DetailsForm({
                   : "border-line-warm focus:border-flame focus:ring-2 focus:ring-flame/15",
               )}
             />
+            <p id="booking-email-hint" className="text-xs text-warm-muted">
+Double-check the spelling and numbers so your booking email goes to the right inbox.
+            </p>
             {form.formState.errors.email ? (
-              <p role="alert" className="flex items-center gap-1 text-xs font-semibold text-error">
+              <p id="booking-email-error" role="alert" className="flex items-center gap-1 text-xs font-semibold text-error">
                 <CircleAlert className="size-3.5" />
                 <span>{form.formState.errors.email.message}</span>
               </p>
-            ) : (
-              <>
-                <p className="text-[11px] text-warm-muted">
-                  We&apos;ll send your instant booking confirmation &amp; QR pass to this email.
-                </p>
-                {emailSuggestion && (
-                  <div
-                    role="status"
-                    className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800"
-                  >
-                    <span>
-                      Did you mean{" "}
-                      <strong className="font-semibold">{emailSuggestion.correctedEmail}</strong>?
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        form.setValue("email", emailSuggestion.correctedEmail, {
-                          shouldValidate: true,
-                          shouldDirty: true,
-                        })
-                      }
-                      className="rounded-md bg-amber-200/70 px-2 py-0.5 font-bold text-amber-900 transition-colors hover:bg-amber-200"
-                    >
-                      Fix it
-                    </button>
-                  </div>
-                )}
-              </>
+            ) : emailSuggestion && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800"
+              >
+                <span>
+                  Did you mean{" "}
+                  <strong className="font-semibold">{emailSuggestion.correctedEmail}</strong>?
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    form.setValue("email", emailSuggestion.correctedEmail, {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }
+                  className="rounded-md bg-amber-200/70 px-2 py-0.5 font-bold text-amber-900 transition-colors hover:bg-amber-200"
+                >
+                  Fix it
+                </button>
+              </div>
             )}
           </div>
         </div>

@@ -86,12 +86,16 @@ export default function ConfirmationStep({
 
   const downloadQr = () => {
     const canvas = qrRef.current;
-    if (!canvas) return;
-    const a = document.createElement("a");
-    a.href = canvas.toDataURL("image/png");
-    a.download = `ck-grounds-qr-${trackingToken.slice(0, 8)}.png`;
-    a.click();
-    toast.success("QR code downloaded!");
+    if (!canvas || !bookingUrl.startsWith("http")) return;
+    try {
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/png");
+      a.download = `ck-grounds-qr-${trackingCode}.png`;
+      a.click();
+      toast.success("QR pass download started.");
+    } catch {
+      toast.error("Could not download the QR pass. Try again or copy the private link.");
+    }
   };
 
   return (
@@ -110,7 +114,7 @@ export default function ConfirmationStep({
           You&apos;re almost ready to play!
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-warm-muted">
-          We&apos;ve sent your receipt to{" "}
+          We&apos;ll email your receipt to{" "}
           <strong className="font-semibold text-ink">{details.email}</strong>. Staff will verify
           your payment screenshot shortly.
         </p>
@@ -162,7 +166,7 @@ export default function ConfirmationStep({
           <div>
             <h2 className="text-base font-extrabold text-ink">Your Tracking Pass</h2>
             <p className="text-[11px] font-semibold text-warm-muted">
-              Either one opens your booking — two ways to the same thing
+              Save this private link or QR code so you can check your booking even if the email doesn’t arrive.
             </p>
           </div>
         </div>
@@ -180,6 +184,7 @@ export default function ConfirmationStep({
                   value={bookingUrl}
                   size={280}
                   level="M"
+                  marginSize={4}
                   style={{ width: 140, height: 140 }}
                 />
               </div>

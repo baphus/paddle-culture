@@ -94,3 +94,17 @@ test("focused booking applies exact ID to count and page even when booking is ol
   assert.equal(result.rows[0].id, id);
   for (const call of calls.filter(c => c.table === "bookings")) assert.deepEqual(call.filters, [["id", id]]);
 });
+
+test("admin search applies exact uppercase tracking code to both count and results", async () => {
+  const filters: string[] = [];
+  const db = { from(table: string) {
+    assert.equal(table, "bookings");
+    return {
+      select() { return this; }, order() { return this; },
+      or(filter: string) { filters.push(filter); return this; },
+      async range() { return { data: [], count: 1, error: null }; },
+    };
+  } } as unknown as Db;
+  await listBookings(db, { q: "ab3k7", status: "all", from: "", to: "", page: 1 });
+  assert.deepEqual(filters, Array(2).fill("tracking_code.eq.AB3K7,full_name.ilike.%ab3k7%"));
+});

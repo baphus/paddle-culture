@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { clearDraft, loadDraft, newOwnerToken, saveDraft, type BookingDraft, type PaymentDraft } from "@/lib/booking/draft";
 import { HOLD_GRACE_MINUTES } from "@/lib/booking/constants";
 import ConfirmationStep from "./confirmation-step";
+import { clearConfirmation, loadConfirmation, saveConfirmation, type SavedConfirmation } from "@/lib/booking/confirmation-recovery";
 import DetailsForm, { type DetailsValues } from "./details-form";
 import PaymentStep from "./payment-step";
 import Step1DateTime, { type HoldState } from "./step1-date-time";
@@ -189,22 +190,27 @@ export default function BookingFlow({
   const [submitting, setSubmitting] = useState(false);
   // True while the review step is POSTing /api/holds to start the 10-minute window.
   const [holdingForPayment, setHoldingForPayment] = useState(false);
+  const [reviewedEmail, setReviewedEmail] = useState<string | null>(null);
+  const [focusEmail, setFocusEmail] = useState(false);
+  const canContinueToPayment = !!details?.email && reviewedEmail === details.email && !holdingForPayment;
   // Back-from-details confirm: a live hold is about to be released.
   const [confirmReleaseOpen, setConfirmReleaseOpen] = useState(false);
-  const [result, setResult] = useState<{
-    trackingToken: string;
-    trackingCode: string;
-    total: string;
-    emailDeferred?: boolean;
-  } | null>(null);
+  const [result, setResult] = useState<SavedConfirmation | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [paymentData, setPaymentData] = useState<{ trackingToken: string; total: string } | null>(null);
   // Stable per-tab capability that ties this browsing session to its holds.
   // Stable across reloads is the whole point — it is what a refreshed page
   // uses to reclaim its own slots.
   const [ownerToken, setOwnerToken] = useState("");
 
   useEffect(() => {
+    const confirmation = loadConfirmation();
+    if (confirmation) {
+      setResult(confirmation);
+      setOwnerToken(newOwnerToken());
+      setStep("confirmation");
+      setReady(true);
+      return;
+    }
     const draft = loadDraft();
     setRestoredDraft(draft);
     setOwnerToken(draft?.ownerToken ?? newOwnerToken());
@@ -240,16 +246,9 @@ export default function BookingFlow({
   const stepRef = useRef<Step>(step);
   stepRef.current = step;
 
-  // Keep the draft in step with the wizard. sessionStorage is per-tab and dies
-  // with it; a reload (the banking-app round trip) is exactly what it survives.
-  // Confirmation is deliberately not persisted: a completed booking must not
-  // resurrect a stale wizard.
+  // A completed booking is recovered separately, never as a payment draft.
   useEffect(() => {
-    if (!ready) return;
-    if (step === "confirmation") {
-      clearDraft();
-      return;
-    }
+    if (!ready || step === "confirmation") return;
     saveDraft({
       v: 1,
       ownerToken,
@@ -629,6 +628,7 @@ export default function BookingFlow({
   const startOver = () => {
     releaseHold(hold);
     clearDraft();
+    clearConfirmation();
     setResumedNotice(null);
     setHold(null);
     setSelectedSlots([]);
@@ -637,11 +637,11 @@ export default function BookingFlow({
     setLivePaddleQty(0);
     setLiveBall(false);
     setDetails(null);
+    setReviewedEmail(null);
     setPayment({ methodId: "gcash", proof: null });
     setIdempotencyKey(null);
     setResult(null);
     setError(null);
-    setPaymentData(null);
     setStep("select");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -746,7 +746,7 @@ export default function BookingFlow({
       : step === "details"
         ? { targetId: "details-advance", label: "Review Booking", disabled: false }
         : step === "review"
-          ? { targetId: "review-advance", label: "Continue to Payment", disabled: false }
+          ? { targetId: "review-advance", label: "Continue to Payment", disabled: !canContinueToPayment }
           : step === "payment"
           ? { targetId: "payment-advance", label: "Submit Booking", disabled: false }
           : null;
@@ -867,6 +867,7 @@ export default function BookingFlow({
               <div className="animate-rise">
                 <DetailsForm
                   maxHours={selectedSlots.length}
+                  focusEmail={focusEmail}
                   defaultValues={
                     details ?? {
                       fullName: "",
@@ -878,8 +879,10 @@ export default function BookingFlow({
                     }
                   }
                   busy={false}
-                  onBack={handleBackToSlots}
+                  onBack={() => { setFocusEmail(false); handleBackToSlots(); }}
                   onSubmit={(vals) => {
+                    setFocusEmail(false);
+                    if (vals.email !== details?.email) setReviewedEmail(null);
                     setDetails(vals);
                     // Keep live equipment in sync with any edits made in step 2
                     setLivePaddleQty(vals.paddleQty);
@@ -930,7 +933,7 @@ export default function BookingFlow({
               <section className="animate-rise mx-auto w-full max-w-3xl" aria-labelledby="booking-review-title">
                 <div className="rounded-2xl border border-line-warm/70 bg-white p-5 sm:p-8">
                   <h2 id="booking-review-title" className="text-2xl font-bold text-ink">Review booking</h2>
-                  <p className="mt-1 text-sm text-warm-muted">Check the invoice details before continuing to payment.</p>
+                  <p className="mt-1 text-sm text-warm-muted">Check your email and invoice before continuing to payment.</p>
                   {!hold && (
                     <p
                       role="status"
@@ -940,7 +943,26 @@ export default function BookingFlow({
                     </p>
                   )}
 
-                <div className="mt-8 border-y border-line-warm py-5">
+                <div className="mt-5 rounded-xl border border-line-warm bg-cream/30 px-4 py-3">
+                  <h3 className="text-sm font-bold text-ink">Email for your QR pass</h3>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="min-w-0 break-all text-base font-semibold text-ink">{details.email || "Email required"}</p>
+                    <button type="button" disabled={holdingForPayment} onClick={() => { setFocusEmail(true); setStep("details"); }} className="min-h-11 shrink-0 text-sm font-semibold text-pine underline underline-offset-4 hover:text-flame disabled:opacity-50">{details.email ? "Edit email" : "Add email"}</button>
+                  </div>
+                  {details.email ? (
+                    <>
+                      <p className="text-sm text-warm-muted">Double-check the spelling and any numbers before the @.</p>
+                      <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 py-2 text-sm font-medium text-ink">
+                        <input type="checkbox" className="size-4 shrink-0 accent-pine" checked={reviewedEmail === details.email} disabled={holdingForPayment} onChange={(event) => setReviewedEmail(event.currentTarget.checked ? details.email : null)} />
+                        <span>I&apos;ve checked that this is my email address.</span>
+                      </label>
+                    </>
+                  ) : (
+                    <p className="text-sm text-warm-muted">Add your email before continuing to payment.</p>
+                  )}
+                </div>
+
+                <div className="mt-5 border-y border-line-warm py-5">
                   <h3 className="text-xs font-bold uppercase tracking-wide text-warm-muted">Booking</h3>
                   <dl className="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
                     <div><dt className="text-warm-muted">Date</dt><dd className="font-medium text-ink">{formatSummaryDateRange(selectedDate, selectedSlots)}</dd></div>
@@ -984,13 +1006,12 @@ export default function BookingFlow({
                   <dl className="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
                     <div><dt className="text-warm-muted">Name</dt><dd className="font-medium text-ink"><CustomerName name={details.fullName} /></dd></div>
                     <div><dt className="text-warm-muted">Phone</dt><dd className="font-medium text-ink">{details.phone}</dd></div>
-                    <div className="sm:col-span-2"><dt className="text-warm-muted">Email</dt><dd className="break-all font-medium text-ink">{details.email}</dd></div>
                   </dl>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between gap-4 border-t border-line-warm pt-5">
-                  <button type="button" onClick={() => { setStep("details"); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="min-h-11 px-1 text-sm font-semibold text-pine underline underline-offset-4 hover:text-flame">Edit details</button>
-                  <button type="button" id="review-advance" onClick={() => { void handleContinueToPayment(); }} disabled={holdingForPayment} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-flame px-5 text-sm font-semibold text-white hover:bg-flame-hover disabled:pointer-events-none disabled:opacity-50">
+                  <button type="button" disabled={holdingForPayment} onClick={() => { setStep("details"); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="min-h-11 px-1 text-sm font-semibold text-pine underline underline-offset-4 hover:text-flame disabled:opacity-50">Edit details</button>
+                  <button type="button" id="review-advance" onClick={() => { void handleContinueToPayment(); }} disabled={!canContinueToPayment} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-flame px-5 text-sm font-semibold text-white hover:bg-flame-hover disabled:pointer-events-none disabled:opacity-50">
                     {holdingForPayment ? (
                       <><span>Holding your slots…</span><Timer className="size-4 animate-pulse" /></>
                     ) : (
@@ -1035,8 +1056,19 @@ export default function BookingFlow({
                   onHoldExpired={handleHoldExpired}
                   onHoldReclaimed={handleHoldReclaimed}
                   onSuccess={(res) => {
-                    setResult(res);
-                    setPaymentData(res);
+                    const confirmation = {
+                      trackingToken: res.trackingToken,
+                      trackingCode: res.trackingCode,
+                      total: String(res.total),
+                      emailDeferred: res.emailDeferred,
+                      courtNames,
+                      slotStarts: selectedSlots,
+                      slotGroups,
+                      dateStr: selectedDate,
+                      details,
+                    };
+                    saveConfirmation(confirmation);
+                    setResult(confirmation);
                     setHold(null);
                     setStep("confirmation");
                     clearDraft();
@@ -1062,20 +1094,8 @@ export default function BookingFlow({
       {showSummaryPanel && step !== "review" && <BookingSummaryMobile data={summaryData} advance={summaryAdvance} />}
 
       {/* Step 4: Confirmation */}
-      {step === "confirmation" && result && details && (
-        <ConfirmationStep
-          trackingToken={result.trackingToken}
-          trackingCode={result.trackingCode}
-          total={result.total}
-          emailDeferred={result.emailDeferred ?? false}
-          courtNames={courtNames}
-          slotStarts={selectedSlots}
-          slotGroups={slotGroups}
-          dateStr={selectedDate}
-          details={details}
-          rates={rates}
-          onBookAnother={startOver}
-        />
+      {step === "confirmation" && result && (
+        <ConfirmationStep {...result} rates={rates} onBookAnother={startOver} />
       )}
 
     </div>

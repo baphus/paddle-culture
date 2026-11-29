@@ -149,7 +149,7 @@ export default function BookingsTable({
       onPageChange={(p) => router.push(href({ page: p + 1 }))}
       searchValue={q}
       onSearchChange={setQ}
-      placeholder="Search by name…"
+      placeholder="Search by name or tracking code…"
       pageSize={BOOKINGS_PAGE_SIZE}
       focusId={focusId}
       getRowId={(b) => b.id}
