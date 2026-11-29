@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomerName } from "@/components/customer-avatar";
 import type { ColumnDef } from "@tanstack/react-table";
 import { BookingStatusBadge } from "@/components/admin/status-badge";
 import { formatBookingDateRange, formatDateBooked, formatBookingTimeSpan, type BookingDetail } from "@/lib/admin/bookings";
@@ -30,7 +31,7 @@ export const columns: ColumnDef<BookingDetail>[] = [
     accessorKey: "fullName",
     header: "Name",
     cell: ({ row }) => (
-      <span className="font-medium">{row.original.fullName}</span>
+      <span className="font-medium"><CustomerName name={row.original.fullName} /></span>
     ),
   },
   {

@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomerName } from "@/components/customer-avatar";
 import { priceItems } from "@/lib/booking/price-items";
 
 import { useCallback, useEffect, useState } from "react";
@@ -196,7 +197,7 @@ export function BookingDetailDialog({
               <DialogHeader className="gap-1 border-b px-5 py-4 pr-10">
                 <div className="flex items-center justify-between gap-3">
                   <DialogTitle className="text-base font-semibold">
-                    {booking.fullName}
+                    <CustomerName name={booking.fullName} />
                   </DialogTitle>
                   <BookingStatusBadge
                     status={booking.status}
@@ -454,7 +455,7 @@ function BookingSummary({ booking }: { booking: BookingDetail }) {
   return (
     <div className="space-y-2 rounded-xl border p-4">
       <DetailRow label="Tracking no." value={booking.trackingCode || "—"} />
-      <DetailRow label="Name" value={booking.fullName} />
+      <div className="flex items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">Name</span><CustomerName name={booking.fullName} /></div>
       <DetailRow label="Courts" value={booking.courts || "—"} />
       <DetailRow label="Date" value={formatBookingDate(booking.date)} />
       <DetailRow

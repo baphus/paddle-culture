@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomerName } from "@/components/customer-avatar";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -627,7 +628,6 @@ export default function CalendarView({
       {viewMode === "daily" && (
         <DailyCourtSchedule
           date={anchor}
-          onDateChange={goToDay}
           events={events}
           closures={closures}
           onBooking={openBookingDetail}
@@ -866,7 +866,7 @@ function WeeklyView({
                         c.pill,
                       )}
                     >
-                      <p className="truncate text-[11px] font-bold leading-tight">{ev.fullName}</p>
+                      <p className="truncate text-[11px] font-bold leading-tight"><CustomerName name={ev.fullName} size="sm" /></p>
                       <p className="mt-1 truncate text-[10px] font-medium leading-tight opacity-80">
                         {formatConsecutiveSlots(ev.slotStarts)}
                       </p>
@@ -983,7 +983,7 @@ function WeeklyView({
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-bold leading-snug">
-                            {ev.fullName}
+                            <CustomerName name={ev.fullName} size="sm" />
                           </span>
                           <span className="mt-1 block truncate text-xs font-medium leading-snug opacity-75">
                             {formatConsecutiveSlots(ev.slotStarts)}
@@ -1106,7 +1106,7 @@ function ScheduleView({
                     <div className="flex items-start gap-3">
                       <span className={cn("mt-0.5 size-2.5 shrink-0 rounded-full", c.dot)} aria-hidden />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-foreground">{ev.fullName}</p>
+                        <p className="truncate text-sm font-bold text-foreground"><CustomerName name={ev.fullName} size="sm" /></p>
                         <p className="mt-0.5 text-xs text-muted-foreground">{ev.courts}</p>
                         <p className="mt-0.5 text-xs font-medium text-foreground/70">
                           {formatConsecutiveSlots(ev.slotStarts)}
@@ -1200,7 +1200,7 @@ function DayPanel({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-foreground">{ev.fullName}</p>
+                  <p className="truncate text-sm font-bold text-foreground"><CustomerName name={ev.fullName} size="sm" /></p>
                   <p className="mt-0.5 text-xs text-muted-foreground">{ev.courts}</p>
                   <p className="mt-1 text-xs font-medium text-foreground/70">
                     {formatConsecutiveSlots(ev.slotStarts)}

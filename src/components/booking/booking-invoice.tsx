@@ -1,3 +1,4 @@
+import { CustomerName } from "@/components/customer-avatar";
 import { priceItems } from "@/lib/booking/price-items";
 import type { TotalLine } from "@/lib/booking/pricing";
 import { CalendarPlus } from "lucide-react";
@@ -176,7 +177,7 @@ export default function BookingInvoice({
         <section className="border-t border-line-warm/70 pt-4">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-warm-muted">Customer</h3>
           <dl className="mt-2 grid gap-x-8 gap-y-1.5 text-sm sm:grid-cols-2">
-            <div><dt className="text-xs text-warm-muted">Name</dt><dd className="font-medium text-ink">{player.fullName}</dd></div>
+            <div><dt className="text-xs text-warm-muted">Name</dt><dd className="font-medium text-ink"><CustomerName name={player.fullName} /></dd></div>
             <div><dt className="text-xs text-warm-muted">Phone</dt><dd className="font-medium text-ink">{player.phone}</dd></div>
             <div className="sm:col-span-2"><dt className="text-xs text-warm-muted">Email</dt><dd className="break-all font-medium text-ink">{player.email}</dd></div>
           </dl>

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { CalendarDays } from "lucide-react";
+import { CustomerAvatar } from "@/components/customer-avatar";
 import { cn } from "@/lib/utils";
 import { manilaDateStr } from "@/lib/booking/slots";
 import { HOUR_PX, blockLanes, scheduleDates, scheduleDateLabel, timelinePosition, type TimelineCourt } from "@/lib/admin/court-timeline";
@@ -31,7 +32,7 @@ export function ScheduleDateStrip({ date, onChange, disabled = false }: { date: 
   </div>;
 }
 
-export function CourtTimeline({ date, from, to, courts, onBooking, busy = false }: { date: string; from: number; to: number; courts: TimelineCourt[]; onBooking: (id: string) => void; busy?: boolean }) {
+export function CourtTimeline({ date, from, to, courts, onBooking, busy = false, showBookingCounts = true }: { date: string; from: number; to: number; courts: TimelineCourt[]; onBooking: (id: string) => void; busy?: boolean; showBookingCounts?: boolean }) {
   const scroller = useRef<HTMLDivElement>(null);
   const heading = useId();
   const [now, setNow] = useState<number | null>(null);
@@ -56,7 +57,7 @@ export function CourtTimeline({ date, from, to, courts, onBooking, busy = false 
     <div style={{ minWidth: 80 + courts.length * 192 }}>
       <div className="sticky top-0 z-30 flex border-b bg-card">
         <div className="sticky left-0 z-40 w-20 shrink-0 border-r bg-card p-3 text-xs text-muted-foreground" id={heading}>Time</div>
-        {courts.map(c => <div key={c.id} className="min-w-48 flex-1 border-r p-3 last:border-r-0"><div className="flex items-center justify-between gap-2"><strong className="truncate text-sm">{c.name}</strong><span aria-label={`${c.name} booking count`} className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{new Set(c.blocks.filter(b => b.bookingId).map(b => b.bookingId)).size}</span></div>{c.inactive && <span className="text-xs text-muted-foreground">Inactive</span>}</div>)}
+        {courts.map(c => <div key={c.id} className="min-w-48 flex-1 border-r p-3 last:border-r-0"><div className="flex items-center justify-between gap-2"><strong className="truncate text-sm">{c.name}</strong>{showBookingCounts && <span aria-label={`${c.name} booking count`} className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{new Set(c.blocks.filter(b => b.bookingId).map(b => b.bookingId)).size}</span>}</div>{c.inactive && <span className="text-xs text-muted-foreground">Inactive</span>}</div>)}
       </div>
       <div className="relative flex" style={{ height: hours.length * HOUR_PX }}>
         <div className="sticky left-0 z-20 w-20 shrink-0 border-r bg-card" aria-labelledby={heading}>{hours.map((hour, i) => <span key={hour} className="absolute right-2 text-xs tabular-nums text-muted-foreground" style={{ top: i * HOUR_PX + (i === 0 ? 6 : 0), transform: i === 0 ? undefined : "translateY(-50%)" }}>{timeLabel(hour)}{manilaDateStr(new Date(hour)) !== date && <span className="block text-[10px]">+1 day</span>}</span>)}</div>
@@ -69,7 +70,7 @@ export function CourtTimeline({ date, from, to, courts, onBooking, busy = false 
             const range = `${timeLabel(block.start)}–${timeLabel(block.end)}${manilaDateStr(new Date(block.end)) !== manilaDateStr(new Date(block.start)) ? " (+1 day)" : ""}`;
             const label = `${c.name} · ${block.name} · ${range} · ${block.status}`;
             const className = cn("absolute inset-x-1.5 flex flex-col justify-center overflow-hidden rounded-xl border px-2.5 py-2 text-left text-xs", tones[block.status] ?? tones.Closed, block.bookingId ? "z-10 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60" : "");
-            const content = <><span className="flex items-center gap-2"><span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-background/70 text-[10px] font-semibold">{block.name.split(/\s+/).filter(Boolean).slice(0, 2).map(n => n[0]).join("")}</span><span className="truncate font-medium">{block.name}</span></span><span className="mt-1 truncate">{range}</span>{p.height >= 72 && <span className="mt-1 truncate">{block.status}</span>}</>;
+            const content = <><span className="flex items-center gap-2">{block.bookingId && <CustomerAvatar name={block.name} size="sm" />}<span className="truncate font-medium">{block.name}</span></span><span className="mt-1 truncate">{range}</span>{p.height >= 72 && <span className="mt-1 truncate">{block.status}</span>}</>;
             return block.bookingId ? <button key={block.id} type="button" disabled={busy} aria-label={label} title={label} onClick={() => onBooking(block.bookingId!)} className={className} style={{ ...style, top: p.top + 1, height: p.height - 2 }}>{content}</button> : <div key={block.id} aria-label={label} title={label} className={className} style={{ ...style, top: p.top + 1, height: p.height - 2 }}>{content}</div>;
           })}
         </div>)}

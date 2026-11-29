@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomerName } from "@/components/customer-avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
@@ -284,7 +285,7 @@ export default function NotificationBell() {
                 className="flex flex-col items-stretch gap-1 rounded-md px-2 py-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-medium">{b.fullName}</span>
+                  <span className="truncate text-sm font-medium"><CustomerName name={b.fullName} size="sm" /></span>
                   <span className="whitespace-nowrap text-sm font-semibold">
                     {formatNotifTotal(b.total)}
                   </span>

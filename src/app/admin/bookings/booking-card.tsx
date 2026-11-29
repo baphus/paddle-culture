@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomerName } from "@/components/customer-avatar";
 import {
   Card,
   CardAction,
@@ -34,7 +35,7 @@ export default function BookingCard({ booking }: { booking: BookingDetail }) {
   return (
     <Card className="justify-between">
       <CardHeader>
-        <CardTitle className="truncate">{booking.fullName}</CardTitle>
+        <CardTitle className="truncate"><CustomerName name={booking.fullName} /></CardTitle>
         <CardAction>
           <BookingStatusBadge status={booking.status} />
         </CardAction>

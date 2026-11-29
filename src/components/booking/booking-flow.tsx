@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomerName } from "@/components/customer-avatar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar,
@@ -981,7 +982,7 @@ export default function BookingFlow({
                 <div className="border-t border-line-warm py-5">
                   <h3 className="text-xs font-bold uppercase tracking-wide text-warm-muted">Customer</h3>
                   <dl className="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-                    <div><dt className="text-warm-muted">Name</dt><dd className="font-medium text-ink">{details.fullName}</dd></div>
+                    <div><dt className="text-warm-muted">Name</dt><dd className="font-medium text-ink"><CustomerName name={details.fullName} /></dd></div>
                     <div><dt className="text-warm-muted">Phone</dt><dd className="font-medium text-ink">{details.phone}</dd></div>
                     <div className="sm:col-span-2"><dt className="text-warm-muted">Email</dt><dd className="break-all font-medium text-ink">{details.email}</dd></div>
                   </dl>

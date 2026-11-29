@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CourtTimeline, ScheduleDateStrip } from "./court-timeline";
+import { CourtTimeline } from "./court-timeline";
 import { dailyScheduleCourts } from "@/lib/admin/court-timeline";
 import { manilaWallClock } from "@/lib/booking/slots";
 import type { ClosureRow } from "@/lib/admin/config";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Occupancy = Awaited<ReturnType<typeof getDailyOccupancy>>;
-export function DailyCourtSchedule({ date, onDateChange, events, closures, onBooking, detailLoading }: { date: string; onDateChange: (date: string) => void; events: CalendarEvent[]; closures: ClosureRow[]; onBooking: (id: string) => void; detailLoading: boolean }) {
+export function DailyCourtSchedule({ date, events, closures, onBooking, detailLoading }: { date: string; events: CalendarEvent[]; closures: ClosureRow[]; onBooking: (id: string) => void; detailLoading: boolean }) {
   const [result, setResult] = useState<{ date: string; revision: number; data: Occupancy | null }>();
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -26,7 +26,6 @@ export function DailyCourtSchedule({ date, onDateChange, events, closures, onBoo
   const from = manilaWallClock(date).getTime(), to = from + 86_400_000;
   const courts = current?.data ? dailyScheduleCourts(current.data, events, closures, from, to) : [];
   return <section aria-label="Daily court schedule" className="min-w-0 space-y-5 p-4 sm:p-5">
-    <ScheduleDateStrip date={date} onChange={onDateChange} />
-    {!current ? <Skeleton className="h-[520px]" /> : !current.data ? <div role="alert" className="space-y-3 py-8 text-center"><p className="text-sm text-destructive">Court schedule unavailable. Try loading it again.</p><Button type="button" variant="outline" onClick={() => setRevision(r => r + 1)}>Retry</Button></div> : <CourtTimeline date={date} from={from} to={to} courts={courts} onBooking={onBooking} busy={detailLoading} />}
+    {!current ? <Skeleton className="h-[520px]" /> : !current.data ? <div role="alert" className="space-y-3 py-8 text-center"><p className="text-sm text-destructive">Court schedule unavailable. Try loading it again.</p><Button type="button" variant="outline" onClick={() => setRevision(r => r + 1)}>Retry</Button></div> : <CourtTimeline date={date} from={from} to={to} courts={courts} onBooking={onBooking} busy={detailLoading} showBookingCounts={false} />}
   </section>;
 }

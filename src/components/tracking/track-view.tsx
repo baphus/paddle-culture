@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomerName } from "@/components/customer-avatar";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -141,7 +142,7 @@ export default function TrackView({
               Booking status · {trackingCode}
             </span>
             <h1 className="mt-1 text-2xl font-black tracking-tight text-ink sm:text-3xl">
-              Hello, {fullName}!
+              Hello, <CustomerName name={fullName} />!
             </h1>
           </div>
 
