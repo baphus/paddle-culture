@@ -55,8 +55,8 @@ export async function getDailyOccupancy(db: Db, date: string, startHour = 7) {
     if (booking) occupied.set(`${s.court_id}|${new Date(s.slot_start).getTime()}`, booking);
   }
   const held = new Set(holds.map((h) => `${h.court_id}|${new Date(h.slot_start).getTime()}`));
-  const visible = courts.filter((c) => c.status === "active" || slots.some((s) => s.court_id === c.id && details.has(s.booking_id)) || holds.some((h) => h.court_id === c.id));
-  const rules = await loadOpenRules(db, { courtIds: visible.map((c) => c.id), from: new Date(from), to: new Date(to) });
+  const rules = await loadOpenRules(db, { courtIds: courts.map((c) => c.id), from: new Date(from), to: new Date(to) });
+  const visible = courts.filter((c) => c.status === "active" || slots.some((s) => s.court_id === c.id && details.has(s.booking_id)) || holds.some((h) => h.court_id === c.id) || rules.closures.some(closure => closure.scope === "court" && closure.courtId === c.id));
   return { starts, courts: visible.map((court) => ({ ...court, cells: starts.map((start): OccupancyCell => {
     const key = `${court.id}|${new Date(start).getTime()}`;
     const booking = occupied.get(key);

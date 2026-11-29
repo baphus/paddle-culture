@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { getDailyOccupancy, occupancyStarts } from "../src/lib/admin/occupancy";
+import { dailyScheduleCourts } from "../src/lib/admin/court-timeline";
 import type { Db } from "../src/db/client";
 
 test("business day spans 7 AM Manila through next-day 6 AM across year boundary", () => {
@@ -8,6 +9,12 @@ test("business day spans 7 AM Manila through next-day 6 AM across year boundary"
   assert.equal(starts.length, 24);
   assert.equal(starts[0], "2026-12-30T23:00:00.000Z");
   assert.equal(starts[23], "2026-12-31T22:00:00.000Z");
+});
+
+test("calendar day uses midnight boundaries across year rollover", () => {
+  const starts = occupancyStarts("2026-12-31", 0);
+  assert.equal(starts[0], "2026-12-30T16:00:00.000Z");
+  assert.equal(starts[23], "2026-12-31T15:00:00.000Z");
 });
 
 test("daily data includes occupied inactive courts, holds, closed hours and full booking ranges", async () => {
@@ -20,7 +27,7 @@ test("daily data includes occupied inactive courts, holds, closed hours and full
     ],
     bookings: [{ id: "booking", full_name: "Customer", tracking_code: "ABCDE", status: "Approved" }],
     holds: [{ court_id: "a", slot_start: starts[1], expires_at: "9999-01-01T00:00:00.000Z" }, { court_id: "a", slot_start: starts[2], expires_at: "2000-01-01T00:00:00.000Z" }],
-    operating_hours: [], closures: [],
+    operating_hours: [], closures: [{ scope: "court", court_id: "c", start_at: "2026-12-31T00:00:00.000Z", end_at: "2026-12-31T02:00:00.000Z" }],
   };
   const db = { from(table: string) {
     let rows = [...tables[table]!];
@@ -36,10 +43,17 @@ test("daily data includes occupied inactive courts, holds, closed hours and full
     return query;
   } } as unknown as Db;
   const data = await getDailyOccupancy(db, "2026-12-31");
-  assert.deepEqual(data.courts.map((c) => c.id), ["a", "b"]);
+  assert.deepEqual(data.courts.map((c) => c.id), ["a", "b", "c"]);
   assert.equal(data.courts[0]!.cells[1]!.state, "Hold");
   assert.equal(data.courts[0]!.cells[2]!.state, "Closed");
   assert.equal(data.courts[1]!.cells[0]!.state, "Approved");
   assert.equal(data.courts[1]!.cells[0]!.booking!.name, "Customer");
   assert.equal(data.courts[1]!.cells[0]!.booking!.starts.length, 2);
+  const midnight = await getDailyOccupancy(db, "2026-12-31", 0);
+  assert.equal(midnight.starts[0], "2026-12-30T16:00:00.000Z");
+  const from = Date.parse(midnight.starts[0]!);
+  const courts = dailyScheduleCourts(midnight, [], [{ id: "maintenance", scope: "court", courtId: "c", courtName: "C", startAt: "2026-12-31T00:00:00.000Z", endAt: "2026-12-31T02:00:00.000Z", reason: "Maintenance", by: null }], from, from + 86_400_000);
+  const closedCourt = courts.find(court => court.id === "c")!;
+  assert.equal(closedCourt.inactive, true);
+  assert.equal(closedCourt.blocks.find(block => block.name === "Maintenance")!.status, "Closed");
 });

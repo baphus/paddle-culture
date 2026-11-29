@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { calendarAnchor } from "@/lib/admin/court-timeline";
 import { DailyCourtSchedule } from "@/components/admin/daily-court-schedule";
 import { BookingStatusBadge } from "@/components/admin/status-badge";
 import {
@@ -329,8 +330,9 @@ export default function CalendarView({
   const applyState = useCallback(
     (next: { view?: ViewMode; year?: number; month?: number; anchor?: string }) => {
       const v = next.view ?? viewMode;
-      const y = next.year ?? year;
-      const m = next.month ?? month;
+      const selected = next.anchor ? calendarAnchor(next.anchor) : null;
+      const y = next.year ?? selected?.year ?? year;
+      const m = next.month ?? selected?.month ?? month;
       const a = next.anchor ?? anchor;
       setViewMode(v);
       setYear(y);

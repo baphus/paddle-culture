@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CourtTimeline, ScheduleDateStrip } from "./court-timeline";
-import { occupancyCourts, slotRanges } from "@/lib/admin/court-timeline";
+import { dailyScheduleCourts } from "@/lib/admin/court-timeline";
 import { manilaWallClock } from "@/lib/booking/slots";
 import type { ClosureRow } from "@/lib/admin/config";
 import type { CalendarEvent } from "@/lib/admin/calendar";
@@ -24,26 +24,7 @@ export function DailyCourtSchedule({ date, onDateChange, events, closures, onBoo
   }, [date, revision, events]);
   const current = result?.date === date && result.revision === revision ? result : null;
   const from = manilaWallClock(date).getTime(), to = from + 86_400_000;
-  const courts = current?.data ? occupancyCourts(current.data) : [];
-  // Keep historical calendar statuses visible without making them live occupancy.
-  for (const event of events.filter(e => e.status !== "Approved" && e.status !== "Pending")) {
-    for (const range of slotRanges(event.courtSlots)) {
-      if (range.start >= to || range.end <= from) continue;
-      let court = courts.find(c => c.id === range.courtId);
-      if (!court) {
-        court = { id: range.courtId, name: event.courtSlots.find(s => s.courtId === range.courtId)!.courtName, blocks: [], inactive: true };
-        courts.push(court);
-      }
-      court.blocks.push({ id: `${event.id}:${range.courtId}:${range.start}`, bookingId: event.id, name: event.fullName, status: event.status, start: range.start, end: range.end });
-    }
-  }
-  for (const court of courts) {
-    for (const closure of closures) {
-      const start = Date.parse(closure.startAt), end = Date.parse(closure.endAt);
-      if (start >= to || end <= from || (closure.scope !== "global" && closure.courtId !== court.id)) continue;
-      court.blocks.push({ id: `closure:${closure.id}:${court.id}`, name: closure.reason || "Court closure", status: "Closed", start, end });
-    }
-  }
+  const courts = current?.data ? dailyScheduleCourts(current.data, events, closures, from, to) : [];
   return <section aria-label="Daily court schedule" className="min-w-0 space-y-5 p-4 sm:p-5">
     <ScheduleDateStrip date={date} onChange={onDateChange} />
     {!current ? <Skeleton className="h-[520px]" /> : !current.data ? <div role="alert" className="space-y-3 py-8 text-center"><p className="text-sm text-destructive">Court schedule unavailable. Try loading it again.</p><Button type="button" variant="outline" onClick={() => setRevision(r => r + 1)}>Retry</Button></div> : <CourtTimeline date={date} from={from} to={to} courts={courts} onBooking={onBooking} busy={detailLoading} />}

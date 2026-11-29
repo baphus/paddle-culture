@@ -1,4 +1,6 @@
 import type { getDailyOccupancy } from "./occupancy";
+import type { CalendarEvent } from "./calendar";
+import type { ClosureRow } from "./config";
 
 const HOUR = 3_600_000;
 export const HOUR_PX = 80;
@@ -38,6 +40,34 @@ export function occupancyCourts(data: Awaited<ReturnType<typeof getDailyOccupanc
     });
     return { id: court.id, name: court.name, inactive: court.status !== "active", blocks };
   });
+}
+
+export function calendarAnchor(date: string) {
+  const [year, month] = date.split("-").map(Number);
+  return { anchor: date, year: year!, month: month! };
+}
+
+export function dailyScheduleCourts(data: Awaited<ReturnType<typeof getDailyOccupancy>>, events: CalendarEvent[], closures: ClosureRow[], from: number, to: number): TimelineCourt[] {
+  const courts = occupancyCourts(data);
+  for (const event of events.filter(e => e.status !== "Approved" && e.status !== "Pending")) {
+    for (const range of slotRanges(event.courtSlots)) {
+      if (range.start >= to || range.end <= from) continue;
+      let court = courts.find(c => c.id === range.courtId);
+      if (!court) {
+        court = { id: range.courtId, name: event.courtSlots.find(s => s.courtId === range.courtId)!.courtName, blocks: [], inactive: true };
+        courts.push(court);
+      }
+      court.blocks.push({ id: `${event.id}:${range.courtId}:${range.start}`, bookingId: event.id, name: event.fullName, status: event.status, start: range.start, end: range.end });
+    }
+  }
+  for (const court of courts) {
+    for (const closure of closures) {
+      const start = Date.parse(closure.startAt), end = Date.parse(closure.endAt);
+      if (start >= to || end <= from || (closure.scope !== "global" && closure.courtId !== court.id)) continue;
+      court.blocks.push({ id: `closure:${closure.id}:${court.id}`, name: closure.reason || "Court closure", status: "Closed", start, end });
+    }
+  }
+  return courts;
 }
 
 export function blockLanes(blocks: readonly { start: number; end: number }[]) {
