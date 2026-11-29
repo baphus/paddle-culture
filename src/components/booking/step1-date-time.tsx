@@ -758,14 +758,14 @@ export default function Step1DateTime({
                                     <span aria-hidden className="flex size-8 items-center justify-center rounded-full border-2 border-stone-400 bg-stone-100 text-stone-800">
                                       <X className="size-3.5" strokeWidth={2.5} />
                                     </span>
-                                    <span className="text-xs font-semibold leading-tight text-ink">Closed</span>
+                                    <span className="sr-only">Closed</span>
                                   </div>
                                 ) : cs === "approved" || cs === "pending" || cs === "held" ? (
                                   <div className="flex flex-col items-center gap-0.5">
                                     <span aria-hidden className={cn("flex size-8 items-center justify-center rounded-full border-2", customerSlotDisplay(cs).className)}>
                                       <X className="size-3.5" strokeWidth={2.5} />
                                     </span>
-                                    <span className="text-xs font-semibold leading-tight text-ink">{customerSlotDisplay(cs).label}</span>
+                                    <span className="sr-only">{customerSlotDisplay(cs).label}</span>
                                   </div>
                                 ) : (
                                   <button
@@ -793,7 +793,7 @@ export default function Step1DateTime({
                                       )}
                                       aria-hidden
                                     >
-                                      {isSel ? "Selected" : configuredRate ? peso(configuredRate.amount) : "—"}
+                                      {configuredRate ? peso(configuredRate.amount) : "—"}
                                     </span>
                                   </button>
                                 )}

@@ -10,7 +10,6 @@ import {
   ImagePlus,
   Loader2,
   Trash2,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -634,7 +633,6 @@ export default function BookingCreateForm({
               ) : (
                 <div className="divide-y">
                   {selectedItems.map((item, index) => <div key={index} className="flex items-start justify-between gap-3 py-3 text-sm"><div><p className="font-semibold">{item.label}</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.detail}</p></div><span className="shrink-0 font-semibold tabular-nums">₱{item.amount}</span></div>)}
-                  <div className="border-t pt-3"><p className="mb-2 text-xs text-muted-foreground">Remove individual hours</p><div className="flex flex-wrap gap-2">{[...picked].sort((a,b) => a.slotStart.localeCompare(b.slotStart)).map(p => <Button key={slotKey(p.courtId,p.slotStart)} type="button" variant="outline" size="sm" disabled={busy} aria-label={`Remove ${p.courtName}, ${formatSlotRange(p.slotStart)}`} onClick={() => toggleSlot({id:p.courtId,name:p.courtName},p.slotStart)}>{p.courtName} · {formatSlotRange(p.slotStart)}<X className="size-3.5" /></Button>)}</div></div>
                 </div>
               )}
 
@@ -654,9 +652,6 @@ export default function BookingCreateForm({
                     <span>Total</span>
                     <span>{pesoOf(estimate.total)}</span>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Estimate — the server recalculates the exact total on submit.
-                  </p>
                 </div>
               )}
 
