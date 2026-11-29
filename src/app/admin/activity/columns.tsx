@@ -39,12 +39,9 @@ export function formatClock(dateStr: string): string {
 /** "SUNDAY, 06 MARCH" — uppercase day heading, grouped like the feed example. */
 export function formatDayHeader(dateStr: string): string {
   const z = manila(dateStr);
-  const weekday = z
-    .toLocaleDateString("en-PH", { weekday: "long" })
-    .toUpperCase();
-  const day = String(z.getDate()).padStart(2, "0");
-  const month = z.toLocaleDateString("en-PH", { month: "long" }).toUpperCase();
-  return `${weekday}, ${day} ${month}`;
+  return z.toLocaleDateString("en-PH", {
+    day: "numeric", month: "long", year: "numeric",
+  });
 }
 
 /**

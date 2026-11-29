@@ -32,7 +32,8 @@ export default async function BookingsPage({
   const from = first(sp.from).slice(0, 10);
   const to = first(sp.to).slice(0, 10);
   // The booking a notification pointed at — highlights + scrolls to its row.
-  const focus = first(sp.focus).slice(0, 100);
+  const rawFocus = first(sp.focus);
+  const focus = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawFocus) ? rawFocus : "";
   const requestedPage = Math.max(1, Number.parseInt(first(sp.page), 10) || 1);
   const rawOccupancyDate = first(sp.occupancyDate);
   const parsedDate = new Date(`${rawOccupancyDate}T00:00:00Z`);
@@ -58,6 +59,7 @@ export default async function BookingsPage({
       from,
       to,
       page: requestedPage,
+      focusId: focus || undefined,
     });
   } catch (err) {
     console.error("[bookings] listBookings failed:", err);

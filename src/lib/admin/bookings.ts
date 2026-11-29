@@ -218,6 +218,8 @@ export interface BookingListParams {
   page: number;
   /** Max rows to return (dashboard uses 8; the bookings page uses the default). */
   limit?: number;
+  /** Exact booking opened from activity or notifications. */
+  focusId?: string;
 }
 
 export interface BookingListResult {
@@ -328,6 +330,7 @@ export async function listBookings(
     const escaped = params.q ? `%${escapeIlike(params.q)}%` : null;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let q: any = query;
+    if (params.focusId) q = q.eq("id", params.focusId);
     if (escaped) q = q.ilike("full_name", escaped);
     if ((BOOKING_STATUSES as readonly string[]).includes(params.status)) q = q.eq("status", params.status);
     if (isDateFiltered) {
@@ -354,7 +357,7 @@ export async function listBookings(
     ? await withFilters(
         db.from("bookings").select("id,booking_slots!inner(slot_start)", { count: "exact" }),
       ).range(0, 0)
-    : await db.from("bookings").select("id", { count: "exact" }).range(0, 0);
+    : await withFilters(db.from("bookings").select("id", { count: "exact" })).range(0, 0);
   if (countResult.error) throw new Error(countResult.error.message);
   const total = countResult.count ?? 0;
   const totalPages = Math.ceil(total / pageSize);
