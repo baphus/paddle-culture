@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/db/client";
-import { listBookings, type BookingDetail } from "@/lib/admin/bookings";
+import { listPendingNotifications } from "@/lib/admin/bookings";
 import { LaneError, err } from "@/lib/booking/errors";
 import { requireAdmin } from "@/lib/admin/session";
-import { NOTIF_LIST_LIMIT, type NotifRow } from "@/lib/admin/notifications";
 
 // DB + admin-session route: nodejs runtime, never statically optimized.
 export const runtime = "nodejs";
@@ -36,32 +35,10 @@ export async function GET() {
 
   try {
     const db = getDb();
-    const { rows } = await listBookings(db, {
-      q: "",
-      status: "Pending",
-      from: "",
-      to: "",
-      page: 1,
-      limit: NOTIF_LIST_LIMIT,
-    });
-    const bookings: NotifRow[] = rows.map(toNotifRow);
+    const bookings = await listPendingNotifications(db);
     return NextResponse.json({ bookings });
   } catch (e) {
     console.error("[admin/notifications] query failed:", e);
     return NextResponse.json({ bookings: [] });
   }
-}
-
-function toNotifRow(b: BookingDetail): NotifRow {
-  return {
-    id: b.id,
-    fullName: b.fullName,
-    // b.date is the authoritative play_date (YYYY-MM-DD) written by the RPC.
-    date: b.date,
-    // Total amount (pesos, numeric string) for the row summary.
-    total: b.total,
-    // Number of individual booked slots — "slot count" for the dropdown row.
-    slotCount: b.slots.length,
-    createdAt: b.createdAt,
-  };
 }

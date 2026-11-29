@@ -15,6 +15,7 @@ import type { AdminSession } from "./session";
 import type { TotalLine } from "@/lib/booking/pricing";
 import { getDisplayRates } from "@/lib/pricing-display";
 import type { FinanceExportBooking } from "./finance-export";
+import { NOTIF_LIST_LIMIT, type NotifRow } from "./notifications";
 
 // All Drizzle ORM imports replaced with @supabase/supabase-js HTTP client.
 
@@ -254,6 +255,36 @@ async function fetchPaged<T>(
 }
 
 /** Newest-first bookings + filters (read-only). */
+/** Bell feed: no pagination count, rentals, proofs, or display-label work. */
+export async function listPendingNotifications(db: Db): Promise<NotifRow[]> {
+  async function read(withPlayDate: boolean) {
+    const query = withPlayDate
+      ? db.from("bookings").select("play_date,id,full_name,total,created_at,booking_slots!inner(slot_start)")
+      : db.from("bookings").select("id,full_name,total,created_at,booking_slots!inner(slot_start)");
+    const { data, error } = await query
+      .eq("status", "Pending")
+      .order("created_at", { ascending: false })
+      .limit(NOTIF_LIST_LIMIT);
+    if (error) throw error;
+    return data ?? [];
+  }
+  let rows;
+  try {
+    rows = await read(true);
+  } catch (error) {
+    if (!bookingsNeedsOptionalColumnsFallback(error as { code?: string; message?: string })) throw error;
+    rows = await read(false);
+  }
+  return rows.map((row) => ({
+    id: row.id,
+    fullName: row.full_name,
+    date: playDateOrNull(row) ?? slotSelectionDateStr(row.booking_slots.map((slot) => slot.slot_start)) ?? "—",
+    total: row.total,
+    slotCount: row.booking_slots.length,
+    createdAt: row.created_at,
+  }));
+}
+
 export async function listBookings(
   db: Db,
   params: BookingListParams,

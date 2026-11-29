@@ -187,7 +187,9 @@ export default function NotificationBell() {
   // refreshes the relative "received" timestamps by re-rendering the list.
   useEffect(() => {
     if (!mounted) return;
-    const id = setInterval(() => void fetchNotifs({ silent: false }), POLL_INTERVAL_MS);
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") void fetchNotifs({ silent: false });
+    }, POLL_INTERVAL_MS);
     const onVisible = () => {
       if (document.visibilityState === "visible") void fetchNotifs({ silent: false });
     };

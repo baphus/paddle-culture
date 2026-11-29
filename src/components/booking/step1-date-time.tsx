@@ -310,6 +310,7 @@ export default function Step1DateTime({
     for (const adj of [shiftMonth(selectedMonth, 1), shiftMonth(selectedMonth, -1)]) {
       if (adj < minMonth || adj > maxMonth) continue;
       const adjKey = `${courtsKey}|${adj}`;
+      if (monthCache.has(adjKey)) continue;
       void fetchMonth(adj, ids)
         .then((adjDays) =>
           setMonthCache((p) => (p.has(adjKey) ? p : new Map(p).set(adjKey, adjDays))),
