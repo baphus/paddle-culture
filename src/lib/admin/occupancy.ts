@@ -4,15 +4,15 @@ import { isSlotOpen, loadOpenRules } from "@/lib/booking/hours";
 import { manilaWallClock } from "@/lib/booking/slots";
 
 const HOUR = 3_600_000;
-export function occupancyStarts(date: string): string[] {
-  const start = manilaWallClock(date).getTime() + 7 * HOUR;
+export function occupancyStarts(date: string, startHour = 7): string[] {
+  const start = manilaWallClock(date).getTime() + startHour * HOUR;
   return Array.from({ length: 24 }, (_, i) => new Date(start + i * HOUR).toISOString());
 }
 
 type Slot = { booking_id: string; court_id: string; slot_start: string; state: string };
 type Hold = { court_id: string; slot_start: string };
 type Booking = { id: string; full_name: string; tracking_code: string; status: string };
-export type OccupancyBooking = { name: string; code: string; status: string; starts: string[] };
+export type OccupancyBooking = { id: string; name: string; code: string; status: string; starts: string[] };
 export type OccupancyCell = { state: "Approved" | "Pending" | "Hold" | "Free" | "Closed"; booking?: OccupancyBooking };
 
 // PostgREST limits response size, so every range is read to completion.
@@ -27,8 +27,8 @@ async function allRows<T>(query: (from: number, to: number) => PromiseLike<{ dat
   }
 }
 
-export async function getDailyOccupancy(db: Db, date: string) {
-  const starts = occupancyStarts(date);
+export async function getDailyOccupancy(db: Db, date: string, startHour = 7) {
+  const starts = occupancyStarts(date, startHour);
   const from = starts[0]!;
   const to = new Date(new Date(from).getTime() + 24 * HOUR).toISOString();
   const [courts, slots, holds] = await Promise.all([
@@ -48,7 +48,7 @@ export async function getDailyOccupancy(db: Db, date: string) {
     bookings.push(...bookingRows);
     fullSlots.push(...slotRows);
   }
-  const details = new Map(bookings.filter((b) => b.status === "Approved" || b.status === "Pending").map((b) => [b.id, { name: b.full_name, code: b.tracking_code, status: b.status, starts: fullSlots.filter((s) => s.booking_id === b.id).map((s) => s.slot_start) }]));
+  const details = new Map(bookings.filter((b) => b.status === "Approved" || b.status === "Pending").map((b) => [b.id, { id: b.id, name: b.full_name, code: b.tracking_code, status: b.status, starts: fullSlots.filter((s) => s.booking_id === b.id).map((s) => s.slot_start) }]));
   const occupied = new Map<string, OccupancyBooking>();
   for (const s of slots) {
     const booking = details.get(s.booking_id);

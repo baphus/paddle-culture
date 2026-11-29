@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { DailyCourtSchedule } from "@/components/admin/daily-court-schedule";
 import { BookingStatusBadge } from "@/components/admin/status-badge";
 import {
   BookingDetailDialog,
@@ -622,12 +623,12 @@ export default function CalendarView({
         />
       )}
       {viewMode === "daily" && (
-        <DailyView
+        <DailyCourtSchedule
           date={anchor}
-          today={today}
-          byDate={byDate}
-          closuresByDate={closuresByDate}
-          onOpenBooking={openBookingDetail}
+          onDateChange={goToDay}
+          events={events}
+          closures={closures}
+          onBooking={openBookingDetail}
           detailLoading={detailLoading}
         />
       )}
@@ -1012,76 +1013,6 @@ function WeeklyView({
 }
 
 // ─── Daily view ───────────────────────────────────────────────────────────────
-
-function DailyView({
-  date,
-  today,
-  byDate,
-  closuresByDate,
-  onOpenBooking,
-  detailLoading,
-}: {
-  date: string;
-  today: string;
-  byDate: Map<string, CalendarEvent[]>;
-  closuresByDate: Map<string, ClosureRow[]>;
-  onOpenBooking: (id: string) => void;
-  detailLoading: boolean;
-}) {
-  const dayEvents = byDate.get(date) ?? [];
-  const dayClosures = closuresByDate.get(date) ?? [];
-
-  return (
-    <div className="px-4 py-4">
-      {dayEvents.length === 0 && dayClosures.length === 0 ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">
-          No bookings or closures on this day.
-        </p>
-      ) : (
-        <div className="space-y-2">
-          {dayClosures.map((cl) => (
-            <ClosureCard key={cl.id} cl={cl} />
-          ))}
-          {dayEvents.map((ev) => {
-            const c = eventColors(ev.status);
-            return (
-              <button
-                key={ev.id}
-                type="button"
-                disabled={detailLoading}
-                onClick={() => onOpenBooking(ev.id)}
-                className={cn(
-                  "group w-full rounded-xl border p-3 text-left transition-opacity hover:opacity-80 disabled:opacity-50",
-                  c.pill,
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-foreground">{ev.fullName}</p>
-                    <p className="mt-0.5 text-[11px] font-medium opacity-80">
-                      {ev.courts}
-                    </p>
-                    <p className="mt-0.5 text-[11px] font-medium opacity-70">
-                      {formatConsecutiveSlots(ev.slotStarts)}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <BookingStatusBadge status={ev.status} />
-                    <span className="text-xs font-bold text-foreground">{pesos(ev.total)}</span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-foreground/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-foreground/70 transition-colors group-hover:bg-foreground/20">
-                      <Eye className="size-3" aria-hidden />
-                      View
-                    </span>
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ─── Schedule view (agenda / Google Calendar style) ───────────────────────────
 

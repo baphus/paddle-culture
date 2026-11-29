@@ -24,6 +24,7 @@ export interface CalendarEvent {
   date: string;
   slotLabels: string[];
   slotStarts: string[];
+  courtSlots: { courtId: string; courtName: string; start: string }[];
   total: string;
 }
 
@@ -73,7 +74,7 @@ async function buildEvents(
 
   type SlotAcc = {
     courtNames: Set<string>;
-    slots: { t: number; label: string; iso: string }[];
+    slots: { t: number; label: string; iso: string; courtId: string; courtName: string }[];
   };
   const acc = new Map<string, SlotAcc>();
 
@@ -86,6 +87,8 @@ async function buildEvents(
       t: start.getTime(),
       label: slotRangeLabel(s.slot_start),
       iso: s.slot_start,
+      courtId: s.court_id,
+      courtName: courtNameVal,
     });
     acc.set(s.booking_id, entry);
   }
@@ -105,6 +108,7 @@ async function buildEvents(
       date: manilaDateStr(earliest),
       slotLabels: sorted.map((s) => s.label),
       slotStarts: sorted.map((s) => s.iso),
+      courtSlots: sorted.map(s => ({ courtId: s.courtId, courtName: s.courtName, start: s.iso })),
       total: booking.total,
     });
   }
