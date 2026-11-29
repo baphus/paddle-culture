@@ -13,7 +13,6 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -34,6 +33,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { PROOF_CLIENT_ACCEPT, precheckProofFile } from "@/lib/proof-client";
 import { formatSlotRange, slotDateShort } from "@/lib/courts";
+import { priceItems } from "@/lib/booking/price-items";
 import { courtRateForSlot } from "@/lib/pricing-display";
 import { suggestEmailDomain } from "@/lib/booking/email";
 import { slotDisplay, unavailableSlotDisplay } from "@/lib/booking/slot-display";
@@ -383,6 +383,11 @@ export default function BookingCreateForm({
     };
   }, [picked, rates, paddleQty, ball]);
 
+  const selectedItems = useMemo(() => priceItems(picked.map(p => {
+    const amount = (courtRateForSlot(rates ?? FALLBACK_RATES, p.courtId, new Date(p.slotStart))?.amount ?? rates?.morning ?? FALLBACK_RATES.morning).toFixed(2);
+    return { kind: "court", courtId: p.courtId, detail: `Court @ ${p.slotStart}`, unitAmount: amount, qty: 1, amount };
+  }), picked), [picked, rates]);
+
   // ── Proof upload (optional) ──────────────────────────────────────────────
   async function handleFile(file: File) {
     const pre = precheckProofFile(file);
@@ -508,21 +513,35 @@ export default function BookingCreateForm({
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
         {/* ── Left: slots + details ─────────────────────────────────────── */}
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Card>
             <CardHeader>
-              <CardTitle>Slots</CardTitle>
-              <div className="flex items-center gap-2">
-                <Label htmlFor="booking-date">Date</Label>
+              <CardTitle>Choose court hours</CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2" aria-label="Quick booking dates">
+                  {Array.from({ length: 5 }, (_, i) => {
+                    const day = localMidnight(manilaToday());
+                    day.setDate(day.getDate() + i);
+                    const value = dateStrOfLocal(day);
+                    return (
+                      <Button key={value} type="button" variant={date === value ? "default" : "outline"}
+                        className="h-14 min-w-12 flex-col gap-0 px-3" aria-pressed={date === value}
+                        disabled={busy} onClick={() => setDate(value)}>
+                        <span className="text-xs">{day.toLocaleDateString("en-PH", { weekday: "short" })}</span>
+                        <span>{day.getDate()}</span>
+                      </Button>
+                    );
+                  })}
+                </div>
                 <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
                   <PopoverTrigger
                     render={
                       <Button
                         id="booking-date"
                         variant="outline"
-                        className="h-8 w-[170px] justify-between font-normal"
+                        className="h-11 min-w-[190px] justify-between font-normal"
                       >
                         <span className="flex items-center gap-1.5">
                           <CalendarIcon className="size-3.5 text-muted-foreground" />
@@ -586,17 +605,67 @@ export default function BookingCreateForm({
                   pickedKeys={pickedKeys}
                   onToggle={toggleSlot}
                   loading={availLoading}
+                  rates={rates}
+                  disabled={busy}
                 />
               )}
               <p className="mt-3 text-xs text-muted-foreground">
-                {picked.length}/{MAX_SLOTS} slots selected. Held: another customer is completing a booking. The slot may reopen, but availability is not guaranteed. Creating a booking over an active customer hold releases it.
+                {picked.length} slots selected. Held slots are reserved by customers. Booking them overrides their holds.
               </p>
             </CardContent>
           </Card>
 
+
+        </div>
+
+        {/* ── Right: sticky summary ─────────────────────────────────────── */}
+        <div className="space-y-5 xl:sticky xl:top-5 xl:max-h-[calc(100dvh-3rem)] xl:self-start xl:overflow-y-auto xl:pr-2" tabIndex={0} role="region" aria-label="Booking summary and details">
           <Card>
             <CardHeader>
-              <CardTitle>Booking details</CardTitle>
+              <CardTitle>Booking summary</CardTitle>
+              <p className="text-sm text-muted-foreground">{dateLabel(date)}</p>
+              <span className="text-xs text-muted-foreground">Created bookings are approved immediately.</span>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {picked.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Pick slots to see the total.
+                </p>
+              ) : (
+                <div className="divide-y">
+                  {selectedItems.map((item, index) => <div key={index} className="flex items-start justify-between gap-3 py-3 text-sm"><div><p className="font-semibold">{item.label}</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.detail}</p></div><span className="shrink-0 font-semibold tabular-nums">₱{item.amount}</span></div>)}
+                  <div className="border-t pt-3"><p className="mb-2 text-xs text-muted-foreground">Remove individual hours</p><div className="flex flex-wrap gap-2">{[...picked].sort((a,b) => a.slotStart.localeCompare(b.slotStart)).map(p => <Button key={slotKey(p.courtId,p.slotStart)} type="button" variant="outline" size="sm" disabled={busy} aria-label={`Remove ${p.courtName}, ${formatSlotRange(p.slotStart)}`} onClick={() => toggleSlot({id:p.courtId,name:p.courtName},p.slotStart)}>{p.courtName} · {formatSlotRange(p.slotStart)}<X className="size-3.5" /></Button>)}</div></div>
+                </div>
+              )}
+
+              {estimate && picked.length > 0 && (
+                <div className="space-y-1.5 border-t border-border/70 pt-3 text-sm">
+                  <Row label={`Court (${estimate.hours} hr)`} value={pesoOf(estimate.courtTotal)} />
+                  {estimate.paddleTotal > 0 && (
+                    <Row
+                      label={`Paddles (${paddleQty} × ${estimate.paddleHours} hr)`}
+                      value={pesoOf(estimate.paddleTotal)}
+                    />
+                  )}
+                  {estimate.ballTotal > 0 && (
+                    <Row label="Ball fee" value={pesoOf(estimate.ballTotal)} />
+                  )}
+                  <div className="flex items-center justify-between border-t border-border/70 pt-2 font-semibold">
+                    <span>Total</span>
+                    <span>{pesoOf(estimate.total)}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Estimate — the server recalculates the exact total on submit.
+                  </p>
+                </div>
+              )}
+
+</CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Customer information</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-start justify-between gap-4 rounded-lg border border-border/70 bg-muted/30 px-3 py-2.5">
@@ -618,10 +687,11 @@ export default function BookingCreateForm({
                 />
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
                 <div className="space-y-1.5">
                   <Label htmlFor="full-name">Customer name</Label>
                   <Input
+                    className="h-11"
                     id="full-name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
@@ -635,6 +705,7 @@ export default function BookingCreateForm({
                 <div className="space-y-1.5">
                   <Label htmlFor="customer-phone">Contact number</Label>
                   <Input
+                    className="h-11"
                     id="customer-phone"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
@@ -646,9 +717,10 @@ export default function BookingCreateForm({
                   />
                 </div>
 
-                <div className="space-y-1.5 sm:col-span-2">
+                <div className="space-y-1.5 sm:col-span-2 xl:col-span-1">
                   <Label htmlFor="customer-email">Email</Label>
                   <Input
+                    className="h-11"
                     id="customer-email"
                     type="email"
                     value={email}
@@ -679,10 +751,11 @@ export default function BookingCreateForm({
                 </div>
 
                 {!notify && (
-                  <div className="space-y-1.5 sm:col-span-2">
+                  <div className="space-y-1.5 sm:col-span-2 xl:col-span-1">
                     <Label htmlFor="booking-description">Description</Label>
                     <Input
-                      id="booking-description"
+                      className="h-11"
+                    id="booking-description"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="Walk-in recorded without an email (optional)"
@@ -693,10 +766,11 @@ export default function BookingCreateForm({
                 )}
               </div>
 
-              <div className="grid gap-4 border-t border-border/70 pt-4 sm:grid-cols-2">
+              <section className="space-y-4 border-t border-border/70 pt-5"><h3 className="font-semibold">Equipment rentals</h3><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
                 <div className="space-y-1.5">
                   <Label htmlFor="paddle-qty">Paddles</Label>
                   <Input
+                    className="h-11"
                     id="paddle-qty"
                     type="number"
                     min={0}
@@ -717,7 +791,8 @@ export default function BookingCreateForm({
                   <div className="flex items-center justify-between">
                     <Label htmlFor="ball-fee">Balls</Label>
                     <Switch
-                      id="ball-fee"
+                      className="h-11"
+                    id="ball-fee"
                       checked={ball}
                       onCheckedChange={(v) => setBall(v === true)}
                       disabled={busy}
@@ -732,7 +807,9 @@ export default function BookingCreateForm({
                 </div>
               </div>
 
-              <div className="space-y-1.5 border-t border-border/70 pt-4">
+              </section>
+              <div className="space-y-4 border-t border-border/70 pt-5">
+                <h3 className="font-semibold">Payment</h3>
                 <div className="flex items-start justify-between gap-4 rounded-lg border border-border/70 bg-muted/30 px-3 py-2.5">
                   <div>
                     <Label htmlFor="paid-cash" className="text-sm font-medium">
@@ -745,6 +822,7 @@ export default function BookingCreateForm({
                     </p>
                   </div>
                   <Switch
+                    className="h-11"
                     id="paid-cash"
                     checked={paidCash}
                     onCheckedChange={(v) => setPaidCash(v === true)}
@@ -803,73 +881,15 @@ export default function BookingCreateForm({
               </div>
             </CardContent>
           </Card>
-        </div>
 
-        {/* ── Right: sticky summary ─────────────────────────────────────── */}
-        <div className="xl:sticky xl:top-5 xl:self-start">
-          <Card>
-            <CardHeader>
-              <CardTitle>Summary</CardTitle>
-              <Badge variant="secondary">Approved</Badge>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {picked.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Pick slots to see the total.
-                </p>
-              ) : (
-                <ul className="space-y-1.5 text-sm">
-                  {[...picked]
-                    .sort((a, b) => a.slotStart.localeCompare(b.slotStart))
-                    .map((p) => (
-                      <li
-                        key={slotKey(p.courtId, p.slotStart)}
-                        className="flex items-center justify-between gap-2"
-                      >
-                        <span className="truncate">
-                          {p.courtName} · {formatSlotRange(p.slotStart)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => toggleSlot({ id: p.courtId, name: p.courtName }, p.slotStart)}
-                          className="shrink-0 text-muted-foreground hover:text-destructive"
-                          aria-label="Remove slot"
-                          disabled={busy}
-                        >
-                          <X className="size-3.5" />
-                        </button>
-                      </li>
-                    ))}
-                </ul>
-              )}
-
-              {estimate && picked.length > 0 && (
-                <div className="space-y-1.5 border-t border-border/70 pt-3 text-sm">
-                  <Row label={`Court (${estimate.hours} hr)`} value={pesoOf(estimate.courtTotal)} />
-                  {estimate.paddleTotal > 0 && (
-                    <Row
-                      label={`Paddles (${paddleQty} × ${estimate.paddleHours} hr)`}
-                      value={pesoOf(estimate.paddleTotal)}
-                    />
-                  )}
-                  {estimate.ballTotal > 0 && (
-                    <Row label="Ball fee" value={pesoOf(estimate.ballTotal)} />
-                  )}
-                  <div className="flex items-center justify-between border-t border-border/70 pt-2 font-semibold">
-                    <span>Total</span>
-                    <span>{pesoOf(estimate.total)}</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Estimate — the server recalculates the exact total on submit.
-                  </p>
-                </div>
-              )}
-
+          <Card className="sticky bottom-0 z-30 xl:static">
+            <CardContent className="pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+              {estimate && <div className="mb-3 flex justify-between text-sm font-semibold"><span>Total estimate</span><span className="tabular-nums">{pesoOf(estimate.total)}</span></div>}
               <div className="flex gap-2 pt-1">
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-9"
+                  className="h-11"
                   onClick={() => router.push("/admin/bookings")}
                   disabled={busy}
                 >
@@ -880,7 +900,7 @@ export default function BookingCreateForm({
                   type="button"
                   onClick={() => void handleSubmit()}
                   disabled={busy || picked.length === 0}
-                  className="h-9 flex-1"
+                  className="h-11 flex-1"
                 >
                   {submitting ? (
                     <>
@@ -917,6 +937,8 @@ function SlotGrid({
   pickedKeys,
   onToggle,
   loading,
+  rates,
+  disabled,
 }: {
   courts: CourtOption[];
   slotStarts: string[];
@@ -924,6 +946,8 @@ function SlotGrid({
   pickedKeys: Set<string>;
   onToggle: (court: CourtOption, slotStart: string) => void;
   loading: boolean;
+  rates: DisplayRates | null;
+  disabled: boolean;
 }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border/70 bg-muted/40 p-2" aria-busy={loading}>
@@ -935,14 +959,14 @@ function SlotGrid({
         ))}
         <span>Closed</span>
       </div>
-      <table className="w-full border-collapse text-sm">
+      <div role="region" aria-label="Court hours" tabIndex={0} className="max-h-[36rem] overflow-auto rounded-lg border focus-visible:outline-2 focus-visible:outline-ring"><table className="w-full border-separate border-spacing-0 text-sm">
         <thead>
           <tr className="border-b border-border">
-            <th className="w-24 py-2 pr-2 text-left text-xs font-medium text-muted-foreground">
+            <th scope="col" className="sticky top-0 left-0 z-30 min-w-36 border-b border-r bg-muted p-3 text-left text-sm font-semibold">
               Time
             </th>
             {courts.map((c) => (
-              <th key={c.id} className="px-1 py-2 text-center text-xs font-semibold">
+              <th scope="col" key={c.id} className="sticky top-0 z-20 min-w-28 border-b border-r bg-muted p-3 text-center text-sm font-semibold">
                 {c.name}
               </th>
             ))}
@@ -951,14 +975,14 @@ function SlotGrid({
         <tbody>
           {slotStarts.map((iso) => (
             <tr key={iso} className="border-b border-border/40 last:border-0">
-              <td className="py-1 pr-2 text-xs tabular-nums text-muted-foreground">
+              <th scope="row" className="sticky left-0 z-10 border-b border-r bg-card p-3 text-left text-xs font-medium tabular-nums">
                 {formatSlotRange(iso)}
                 {isOvernightSlot(new Date(iso)) && (
                   <span className="ml-1 text-[9px] font-bold uppercase text-muted-foreground/70">
                     ({slotDateShort(iso)})
                   </span>
                 )}
-              </td>
+              </th>
               {courts.map((court) => {
                 const slot = slotStateFor(court.id, iso);
                 const key = slotKey(court.id, iso);
@@ -968,8 +992,8 @@ function SlotGrid({
                 if (!free) {
                   const status = unavailableSlotDisplay(slot);
                   return (
-                    <td key={court.id} className="px-1 py-1 text-center">
-                      <span className={cn("mx-auto inline-block max-w-24 rounded-md border px-1.5 py-1 text-xs font-semibold leading-tight", status?.className ?? "border-border bg-background text-foreground")}>
+                    <td key={court.id} className="border-b border-r p-1.5 text-center">
+                      <span className={cn("mx-auto flex h-11 min-w-24 items-center justify-center rounded-md border px-2 text-xs font-semibold leading-tight", status?.className ?? "border-border bg-background text-foreground")}>
                         {status?.label ?? "Closed"}
                       </span>
                     </td>
@@ -977,20 +1001,22 @@ function SlotGrid({
                 }
 
                 return (
-                  <td key={court.id} className="px-1 py-1 text-center">
+                  <td key={court.id} className="border-b border-r p-1.5 text-center">
                     <button
                       type="button"
+                      disabled={disabled || loading}
                       onClick={() => onToggle(court, iso)}
                       aria-pressed={selected}
-                      aria-label={`${court.name} ${formatSlotRange(iso)} - ${selected ? "Selected" : "Available"}`}
+                      aria-label={`${court.name} ${formatSlotRange(iso)} - ${selected ? "Selected" : "Available"}, ${pesoOf(courtRateForSlot(rates ?? FALLBACK_RATES, court.id, new Date(iso))?.amount ?? rates?.morning ?? FALLBACK_RATES.morning)} per hour`}
                       className={cn(
-                        "mx-auto flex min-h-7 min-w-7 items-center justify-center rounded-md border px-1 text-xs font-semibold shadow-xs transition-colors",
+                        "mx-auto flex h-11 w-full min-w-24 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50",
                         selected
                           ? "border-primary bg-primary text-primary-foreground shadow-none"
                           : "border-border bg-background hover:border-primary/60 hover:bg-primary/15",
                       )}
                     >
-                      {selected && "Selected"}
+                      {selected && <Check className="size-3.5" />}
+                      {pesoOf(courtRateForSlot(rates ?? FALLBACK_RATES, court.id, new Date(iso))?.amount ?? rates?.morning ?? FALLBACK_RATES.morning)}
                     </button>
                   </td>
                 );
@@ -998,7 +1024,7 @@ function SlotGrid({
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }

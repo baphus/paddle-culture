@@ -1,3 +1,5 @@
+import { priceItems } from "@/lib/booking/price-items";
+import type { TotalLine } from "@/lib/booking/pricing";
 import { CalendarPlus } from "lucide-react";
 import { formatSummaryDateRange, formatSlotRangesWithDates, type CourtSlotGroup } from "@/lib/courts";
 import { slotSelectionDateStr } from "@/lib/booking/slots";
@@ -26,6 +28,8 @@ export interface BookingInvoiceProps {
   equipment: Equipment;
   bookingUrl?: string;
   rates?: DisplayRates;
+  /** null means saved booking without a recoverable original snapshot. */
+  priceLines?: TotalLine[] | null;
 }
 
 interface InvoiceLine {
@@ -45,6 +49,7 @@ export default function BookingInvoice({
   equipment,
   bookingUrl,
   rates = FALLBACK_RATES,
+  priceLines,
 }: BookingInvoiceProps) {
   const sortedSlots = [...slotStarts].sort(
     (a, b) => new Date(a).getTime() - new Date(b).getTime(),
@@ -83,11 +88,10 @@ export default function BookingInvoice({
           rateRuns.push({ amount, slots: [slot] });
         }
       }
-      const amount = rateRuns.reduce((sum, run) => sum + run.amount * run.slots.length, 0);
-      invoiceLines.push({
-        label: `${group.courtName} · ${slots.length} hour${slots.length === 1 ? "" : "s"}`,
-        detail: rateRuns.map((run) => `${formatSlotRangesWithDates(run.slots)} · ${peso(run.amount)}/hour`).join("; "),
-        amount,
+      for (const run of rateRuns) invoiceLines.push({
+        label: `${group.courtName} · ${run.slots.length} hour${run.slots.length === 1 ? "" : "s"}`,
+        detail: `${formatSlotRangesWithDates(run.slots)} · ${run.slots.length} × ${peso(run.amount)}/hour`,
+        amount: run.amount * run.slots.length,
       });
     }
   } else if (sortedSlots.length > 0) {
@@ -107,6 +111,11 @@ export default function BookingInvoice({
     });
   }
   if (equipment.ball) invoiceLines.push({ label: "Ball set · one booking", amount: rates.ball });
+
+  if (priceLines !== undefined) {
+    invoiceLines.length = 0;
+    if (priceLines) invoiceLines.push(...priceItems(priceLines, groups.flatMap(g => g.slotStarts.map(slotStart => ({ courtId: g.courtId ?? "", courtName: g.courtName, slotStart })))).map(item => ({ ...item, amount: Number(item.amount) })));
+  }
 
   const courtTimeNotes = groups.map((group) =>
     `${group.courtName}: ${formatSlotRangesWithDates(group.slotStarts)}`,
@@ -146,6 +155,7 @@ export default function BookingInvoice({
 
         <section>
           <h3 className="text-xs font-semibold uppercase tracking-wide text-warm-muted">Items</h3>
+          {priceLines === null && <p className="mt-2 text-sm text-warm-muted">Original item prices unavailable. The recorded booking total is shown below.</p>}
           <div className="mt-2 divide-y divide-line-warm/70 border-y border-line-warm/70 text-sm">
             {invoiceLines.map((line, index) => (
               <div key={`${line.label}-${index}`} className="flex items-start justify-between gap-4 py-2.5">

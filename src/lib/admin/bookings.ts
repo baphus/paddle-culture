@@ -14,6 +14,7 @@ import { normalizePhone } from "@/lib/booking/phone";
 import type { AdminSession } from "./session";
 import type { TotalLine } from "@/lib/booking/pricing";
 import { getDisplayRates } from "@/lib/pricing-display";
+import { savedPricing } from "@/lib/booking/saved-pricing";
 import type { FinanceExportBooking } from "./finance-export";
 import { NOTIF_LIST_LIMIT, type NotifRow } from "./notifications";
 
@@ -62,6 +63,7 @@ export interface BookingSlotView {
 }
 
 export interface BookingDetail {
+  priceLines?: import("@/lib/booking/pricing").TotalLine[] | null;
   id: string;
   fullName: string;
   email: string;
@@ -651,6 +653,7 @@ export async function getBookingById(
 
   return {
     id: b.id,
+    priceLines: await savedPricing(db, id, b.total),
     fullName: b.full_name,
     email: b.email,
     phone: b.phone,

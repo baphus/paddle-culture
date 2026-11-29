@@ -80,7 +80,7 @@ function rateCoversHour(rate: CourtHourRate, hour: number): boolean {
   const close = minutesOfWall(rate.closeTime);
   const end = close <= open ? close + 1440 : close;
   const at = hour * 60;
-  return (at >= open && at < end) || (at + 1440 >= open && at + 1440 < end);
+  return at >= open && at < end;
 }
 
 /** Find the admin-configured rate for one court slot. */
@@ -97,7 +97,12 @@ export function courtRateForSlot(
         rate.courtId === courtId &&
         rate.dayOfWeek === day &&
         rateCoversHour(rate, hour),
-    ) ?? null
+    ) ?? rates.courtRates.find((rate) => {
+      if (rate.courtId !== courtId || rate.dayOfWeek !== (day + 6) % 7) return false;
+      const open = minutesOfWall(rate.openTime);
+      const close = minutesOfWall(rate.closeTime);
+      return close <= open && hour * 60 < close;
+    }) ?? null
   );
 }
 

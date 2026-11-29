@@ -264,6 +264,20 @@ export interface CourtSlotGroup {
   slotStarts: string[];
 }
 
+/** Court names can repeat; preserve each court's identity for charged items. */
+export function groupCourtSlots(slots: { courtId: string; courtName: string; slotStart: string }[]): CourtSlotGroup[] {
+  const groups = new Map<string, CourtSlotGroup>();
+  for (const slot of slots) {
+    let group = groups.get(slot.courtId);
+    if (!group) {
+      group = { courtId: slot.courtId, courtName: slot.courtName, slotStarts: [] };
+      groups.set(slot.courtId, group);
+    }
+    group.slotStarts.push(slot.slotStart);
+  }
+  return [...groups.values()];
+}
+
 /**
  * Per-court time lines for a booking that moves between courts —
  * ["Court 1 · 3:00 – 4:00 PM", "Court 2 · 4:00 – 5:00 PM"]. Empty whenever the

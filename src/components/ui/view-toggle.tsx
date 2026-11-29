@@ -17,6 +17,7 @@ export function ViewToggle({
     <div className="relative flex h-9 items-center rounded-full bg-muted p-1">
       <span
         aria-hidden
+        data-slot="view-toggle-thumb"
         className={cn(
           "absolute top-1 left-1 size-7 rounded-full bg-background shadow-sm transition-transform",
           view === "grid" && "translate-x-7"

@@ -30,36 +30,86 @@
   }
 }
 
+/* Unlayered so scoped tokens override the unlayered :root defaults below. */
+:root:not(.dark):has([data-admin-shell]),
+[data-admin-shell] {
+  --background: var(--admin-background);
+  --foreground: var(--admin-foreground);
+  --card: var(--admin-card);
+  --card-foreground: var(--admin-card-foreground);
+  --popover: var(--admin-popover);
+  --popover-foreground: var(--admin-popover-foreground);
+  --primary: var(--admin-primary);
+  --primary-foreground: var(--admin-primary-foreground);
+  --secondary: var(--admin-secondary);
+  --secondary-foreground: var(--admin-secondary-foreground);
+  --muted: var(--admin-muted);
+  --muted-foreground: var(--admin-muted-foreground);
+  --accent: var(--admin-accent);
+  --accent-foreground: var(--admin-accent-foreground);
+  --destructive: var(--admin-destructive);
+  --border: var(--admin-border);
+  --input: var(--admin-input);
+  --ring: var(--admin-ring);
+  --chart-1: var(--admin-chart-1);
+  --chart-2: var(--admin-chart-2);
+  --chart-3: var(--admin-chart-3);
+  --chart-4: var(--admin-chart-4);
+  --chart-5: var(--admin-chart-5);
+
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+:root:not(.dark):has([data-admin-shell]) {
+  --sidebar: var(--admin-secondary);
+  --sidebar-foreground: var(--admin-foreground);
+  --sidebar-accent: var(--admin-accent);
+  --sidebar-accent-foreground: var(--admin-accent-foreground);
+  --sidebar-border: var(--admin-border);
+  --sidebar-ring: var(--admin-ring);
+}
+
+/* Fill the document below the fixed sidebar with its own surface, not public cream. */
+html:not(.dark):has([data-admin-shell]) body {
+  background-color: var(--sidebar);
+}
+
+/* Standalone tables need a content surface, not the surrounding canvas. */
+html:not(.dark) [data-admin-shell] [data-slot="table-container"] {
+  background-color: var(--card);
+}
+
+/* Controls have their own surface, including custom controls and body portals.
+   Ghost/link actions and semantic booking states keep their existing treatment. */
+html:not(.dark):has([data-admin-shell]) {
+  --admin-control: #ffffff;
+  --admin-control-hover: #edf2f7;
+}
+
+html:not(.dark):has([data-admin-shell]) :is(
+  input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]),
+  select,
+  textarea,
+  [data-slot="button"][data-variant="outline"],
+  [data-slot="button"][data-variant="secondary"],
+  [data-slot="view-toggle-thumb"],
+  button.bg-background
+) {
+  background-color: var(--admin-control);
+  border-color: var(--admin-input);
+}
+
+html:not(.dark):has([data-admin-shell]) :is(
+  [data-slot="button"][data-variant="outline"],
+  [data-slot="button"][data-variant="secondary"],
+  button.bg-background
+):not(:disabled):not([data-disabled]):is(:hover, [aria-expanded="true"]) {
+  background-color: var(--admin-control-hover);
+  border-color: var(--admin-ring);
+}
+
 @layer base {
-  [data-admin-shell] {
-    --background: var(--admin-background);
-    --foreground: var(--admin-foreground);
-    --card: var(--admin-card);
-    --card-foreground: var(--admin-card-foreground);
-    --popover: var(--admin-popover);
-    --popover-foreground: var(--admin-popover-foreground);
-    --primary: var(--admin-primary);
-    --primary-foreground: var(--admin-primary-foreground);
-    --secondary: var(--admin-secondary);
-    --secondary-foreground: var(--admin-secondary-foreground);
-    --muted: var(--admin-muted);
-    --muted-foreground: var(--admin-muted-foreground);
-    --accent: var(--admin-accent);
-    --accent-foreground: var(--admin-accent-foreground);
-    --destructive: var(--admin-destructive);
-    --border: var(--admin-border);
-    --input: var(--admin-input);
-    --ring: var(--admin-ring);
-    --chart-1: var(--admin-chart-1);
-    --chart-2: var(--admin-chart-2);
-    --chart-3: var(--admin-chart-3);
-    --chart-4: var(--admin-chart-4);
-    --chart-5: var(--admin-chart-5);
-
-    background-color: var(--background);
-    color: var(--foreground);
-  }
-
   /* Portalled surfaces (menus, dialogs, popovers, tooltips) mount on <body>,
      outside the shell, so they read the tokens straight off a .dark ancestor.
      Each is listed by its own data-slot because shadcn names them per
@@ -238,24 +288,24 @@ html.dark {
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
 
-  --admin-background: oklch(1 0 0);
-  --admin-foreground: oklch(0.145 0 0);
-  --admin-card: oklch(1 0 0);
-  --admin-card-foreground: oklch(0.145 0 0);
-  --admin-popover: oklch(1 0 0);
-  --admin-popover-foreground: oklch(0.145 0 0);
+  --admin-background: #e4e7eb;
+  --admin-foreground: #20242a;
+  --admin-card: #fafbfc;
+  --admin-card-foreground: #20242a;
+  --admin-popover: #fafbfc;
+  --admin-popover-foreground: #20242a;
   --admin-primary: oklch(0.205 0 0);
   --admin-primary-foreground: oklch(0.985 0 0);
-  --admin-secondary: oklch(0.97 0 0);
-  --admin-secondary-foreground: oklch(0.205 0 0);
-  --admin-muted: oklch(0.97 0 0);
-  --admin-muted-foreground: oklch(0.556 0 0);
-  --admin-accent: oklch(0.97 0 0);
-  --admin-accent-foreground: oklch(0.205 0 0);
+  --admin-secondary: #edf0f3;
+  --admin-secondary-foreground: #303740;
+  --admin-muted: #edf0f3;
+  --admin-muted-foreground: #505a66;
+  --admin-accent: #dce2e8;
+  --admin-accent-foreground: #303740;
   --admin-destructive: oklch(0.577 0.245 27.325);
-  --admin-border: oklch(0.922 0 0);
-  --admin-input: oklch(0.922 0 0);
-  --admin-ring: oklch(0.708 0 0);
+  --admin-border: #cbd1d8;
+  --admin-input: #737d89;
+  --admin-ring: #596675;
   --admin-chart-1: oklch(0.62 0.17 45);
   --admin-chart-2: oklch(0.64 0.16 46);
   --admin-chart-3: oklch(0.52 0.07 155);

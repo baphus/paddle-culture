@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import type { DisplayRates } from "@/lib/pricing-display";
 import { maskEmail, maskPhone } from "@/lib/booking/redact";
 import { slotSelectionDateStr } from "@/lib/booking/slots";
+import { groupCourtSlots } from "@/lib/courts";
 import BookingInvoice from "@/components/booking/booking-invoice";
 
 interface SlotItem {
@@ -51,6 +52,7 @@ export interface TrackViewProps {
   slots: SlotItem[];
   rental: RentalItem | null;
   rates?: DisplayRates;
+  priceLines?: import("@/lib/booking/pricing").TotalLine[] | null;
 }
 
 export default function TrackView({
@@ -68,6 +70,7 @@ export default function TrackView({
   slots,
   rental,
   rates,
+  priceLines,
 }: TrackViewProps) {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -119,11 +122,7 @@ export default function TrackView({
   const playDateStr = playDate || slotSelectionDateStr(sortedStarts);
 
   // Per-court attribution for the invoice — each row carries its own court.
-  const slotGroups = courtNames.map((name) => ({
-    courtId: slots.find((s) => s.courtName === name)?.courtId,
-    courtName: name,
-    slotStarts: slots.filter((s) => s.courtName === name).map((s) => s.slotStart),
-  }));
+  const slotGroups = groupCourtSlots(slots);
 
   const equipment = {
     paddleQty: rental?.paddleQty ?? 0,
@@ -215,6 +214,7 @@ export default function TrackView({
 
       {/* ── Booking Invoice ── */}
       <BookingInvoice
+        priceLines={priceLines ?? null}
         token={token}
         total={total}
         courtNames={courtNames}

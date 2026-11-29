@@ -1,3 +1,4 @@
+import { savedPricing } from "@/lib/booking/saved-pricing";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
@@ -143,6 +144,7 @@ export default async function TrackPage({
             email={booking.email}
             phone={booking.phone}
             total={booking.total}
+            priceLines={await savedPricing(db, booking.id, booking.total)}
             rejectReason={booking.reject_reason}
             refundReason={booking.refund_reason}
             trackingCode={booking.tracking_code}

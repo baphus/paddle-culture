@@ -34,27 +34,41 @@ export interface ExpenseListParams {
   limit?: number;
 }
 
+export const EXPENSES_PAGE_SIZE = 20;
+
 export interface ExpenseListResult {
+  page: number;
+  totalPages: number;
   rows: Array<{ id: string; title: string; category: string; amountCentavos: number; paidDate: string; description: string | null; vendor: string | null; notes: string | null }>;
   total: number;
 }
 
 export async function listExpenses(db: Db, params: ExpenseListParams): Promise<ExpenseListResult> {
-  const limit = Math.min(Math.max(params.limit ?? 50, 1), 100);
-  const page = Math.max(params.page ?? 1, 1);
-  let query = db.from("expenses").select("id,title,category,amount_centavos,paid_date,description,vendor,notes", { count: "exact" })
-    .gte("paid_date", params.from).lte("paid_date", params.to)
+  const limit = Number.isSafeInteger(params.limit) ? Math.min(Math.max(params.limit!, 1), 100) : EXPENSES_PAGE_SIZE;
+  const requestedPage = Number.isSafeInteger(params.page) ? Math.max(params.page!, 1) : 1;
+  const buildQuery = (head = false) => {
+    let query = db.from("expenses").select("id,title,category,amount_centavos,paid_date,description,vendor,notes", { count: "exact", head })
+      .gte("paid_date", params.from).lte("paid_date", params.to);
+    if (params.category && (EXPENSE_CATEGORIES as readonly string[]).includes(params.category)) query = query.eq("category", params.category);
+    if (params.q?.trim()) query = query.ilike("title", `%${params.q.trim().replace(/[\\%_]/g, "\\$&")}%`);
+    return query;
+  };
+  const { count, error: countError } = await buildQuery(true);
+  if (countError) throw new LaneError("INTERNAL", "Expenses could not be loaded.", 500);
+  const total = count ?? 0;
+  const totalPages = Math.ceil(total / limit);
+  const page = Math.min(requestedPage, Math.max(1, totalPages));
+  if (!total) return { rows: [], total, page, totalPages };
+  const { data, error } = await buildQuery()
     .order("paid_date", { ascending: false }).order("id", { ascending: false })
     .range((page - 1) * limit, page * limit - 1);
-  if (params.category && (EXPENSE_CATEGORIES as readonly string[]).includes(params.category)) query = query.eq("category", params.category);
-  if (params.q?.trim()) query = query.ilike("title", `%${params.q.trim().replace(/[\\%_]/g, "\\$&")}%`);
-  const { data, error, count } = await query;
   if (error) throw new LaneError("INTERNAL", "Expenses could not be loaded.", 500);
   return {
+    page, totalPages,
     rows: (data ?? []).map((row) => ({
       id: row.id, title: row.title, category: row.category, amountCentavos: row.amount_centavos,
       paidDate: row.paid_date, description: row.description, vendor: row.vendor, notes: row.notes,
-    })), total: count ?? 0,
+    })), total,
   };
 }
 

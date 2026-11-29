@@ -227,7 +227,7 @@ function linesOf(
     if (kind === "court" && courtId) {
       const marker = rawDetail.lastIndexOf(" @ ");
       const slotStart = marker >= 0 ? rawDetail.slice(marker + 3) : "";
-      if (slotStart) priceByCourtSlot.set(`${courtId}|${slotStart}`, { amount: amount || unitAmount, unitAmount });
+      if (slotStart && Number.isFinite(Date.parse(slotStart))) priceByCourtSlot.set(`${courtId}|${Date.parse(slotStart)}`, { amount: amount || unitAmount, unitAmount });
     } else if (kind === "paddle") {
       otherLines.push({
         label: `Paddle rental · ${rawDetail.replace(/ paddle\(s\) x /, " × ").replace(/h$/, " hours")}`,
@@ -266,7 +266,7 @@ function linesOf(
     for (const slot of sorted) {
       const startIso = str(slot.slotStart);
       const startMs = new Date(startIso).getTime();
-      const price = priceByCourtSlot.get(`${courtId}|${startIso}`);
+      const price = priceByCourtSlot.get(`${courtId}|${startMs}`);
       const unitAmount = price?.unitAmount ?? "";
       const previous = runs[runs.length - 1];
       const sameDate =
@@ -965,6 +965,7 @@ export async function renderOutboxEmail(
         "",
         "BOOKING",
         ...textSessions(sessions),
+        ...(lines.length ? ["", "ORIGINAL BOOKING ITEMS", ...textInvoice(lines, total)] : []),
         "",
         `Reason: ${reason}`,
         "",
@@ -983,6 +984,7 @@ export async function renderOutboxEmail(
 
         ${sectionLabel("Booking")}
         ${sessionsBlock(sessions)}
+        ${lines.length ? `${sectionLabel("Original booking items")}${invoiceBlock(lines, total)}` : ""}
 
         <div style="margin-bottom:24px;padding:14px 16px;background-color:${BRAND.errorBg};
                     border-left:3px solid ${BRAND.errorRed};border-radius:0 6px 6px 0;">
@@ -1032,6 +1034,7 @@ export async function renderOutboxEmail(
         "",
         "BOOKING",
         ...textSessions(sessions),
+        ...(lines.length ? ["", "ORIGINAL BOOKING ITEMS", ...textInvoice(lines, total)] : []),
         ...(total ? ["", `Amount: ${total}`] : []),
         ...(reason ? ["", `Note: ${reason}`] : []),
         "",
@@ -1050,6 +1053,7 @@ export async function renderOutboxEmail(
 
         ${sectionLabel("Booking")}
         ${sessionsBlock(sessions)}
+        ${lines.length ? `${sectionLabel("Original booking items")}${invoiceBlock(lines, total)}` : ""}
 
         ${
           reason

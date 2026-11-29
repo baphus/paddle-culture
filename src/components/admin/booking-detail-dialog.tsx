@@ -1,5 +1,7 @@
 "use client";
 
+import { priceItems } from "@/lib/booking/price-items";
+
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -474,6 +476,7 @@ function BookingSummary({ booking }: { booking: BookingDetail }) {
         }
       />
       <DetailRow label="Ball" value={booking.hasBall ? "Yes" : "No"} />
+      {booking.priceLines ? <div className="divide-y border-y">{priceItems(booking.priceLines, booking.slots).map((item, i) => <div key={i} className="flex justify-between gap-4 py-3 text-sm"><div><p className="font-medium">{item.label}</p><p className="mt-1 text-xs text-muted-foreground">{item.detail}</p></div><span className="shrink-0 tabular-nums">₱{item.amount}</span></div>)}</div> : <p className="text-xs text-muted-foreground">Original item prices unavailable. Recorded total shown below.</p>}
       <DetailRow label="Total" value={pesos(booking.total)} bold />
       {booking.rejectReason && (
         <DetailRow label="Reject reason" value={booking.rejectReason} />

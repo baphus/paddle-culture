@@ -87,6 +87,11 @@ BEGIN
       'phone',         v_booking.phone,
       'total',         v_booking.total,
       'refundReason',  p_reason,
+      'lines', COALESCE(
+        (SELECT a.after->'lines' FROM audit_log a WHERE a.entity_id = p_booking_id::text AND a.action IN ('booking.submit', 'booking.admin_create') AND jsonb_typeof(a.after->'lines') = 'array' ORDER BY a.at LIMIT 1),
+        (SELECT o.payload->'lines' FROM email_outbox o WHERE o.booking_id = p_booking_id AND jsonb_typeof(o.payload->'lines') = 'array' LIMIT 1),
+        '[]'::jsonb
+      ),
       'slots', (
         SELECT jsonb_agg(
           jsonb_build_object(
