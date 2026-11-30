@@ -7,10 +7,10 @@ import {
   BadgeCheck,
   Clock,
   MapPin,
-  Search,
   Zap,
 } from "lucide-react";
 import { FALLBACK_RATES, type DisplayRates } from "@/lib/pricing-display";
+import { VENUE_MAP_LINK } from "@/lib/venue";
 import LandingImage from "./landing-image";
 
 const Hero3D = dynamic(() => import("./hero-3d"), {
@@ -114,11 +114,13 @@ export default function Hero({
             </a>
 
             <a
-              href="#track"
+              href={VENUE_MAP_LINK}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-8 py-4 text-base font-bold text-white backdrop-blur transition-all hover:-translate-y-0.5 hover:bg-white/20 active:translate-y-0"
             >
-              <Search className="size-4" aria-hidden />
-              Track Booking
+              <span aria-hidden>📍</span>
+              Find Us
             </a>
           </div>
 
