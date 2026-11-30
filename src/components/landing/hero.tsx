@@ -2,13 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import {
-  ArrowRight,
-  BadgeCheck,
-  Clock,
-  MapPin,
-  Zap,
-} from "lucide-react";
+import { MapPin } from "lucide-react";
 import { FALLBACK_RATES, type DisplayRates } from "@/lib/pricing-display";
 import { VENUE_MAP_LINK } from "@/lib/venue";
 import LandingImage from "./landing-image";
@@ -110,7 +104,7 @@ export default function Hero({
               className="inline-flex items-center justify-center gap-2 rounded-full bg-flame px-8 py-4 text-base font-bold text-white shadow-[0_14px_30px_rgba(234,102,44,0.4)] transition-all hover:-translate-y-0.5 hover:bg-flame-hover active:translate-y-0"
             >
               Book Now
-              <ArrowRight className="size-4" aria-hidden />
+              <span aria-hidden>🏓</span>
             </a>
 
             <a
@@ -119,27 +113,10 @@ export default function Hero({
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-8 py-4 text-base font-bold text-white backdrop-blur transition-all hover:-translate-y-0.5 hover:bg-white/20 active:translate-y-0"
             >
-              <span aria-hidden>📍</span>
               Find Us
+              <span aria-hidden>📍</span>
             </a>
           </div>
-
-          <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[13px] font-semibold text-pine-ink/80">
-            <li className="inline-flex items-center gap-1.5">
-              <Zap className="size-4 text-flame" aria-hidden />
-              10-min instant hold
-            </li>
-
-            <li className="inline-flex items-center gap-1.5">
-              <BadgeCheck className="size-4 text-flame" aria-hidden />
-              No account needed
-            </li>
-
-            <li className="inline-flex items-center gap-1.5">
-              <Clock className="size-4 text-flame" aria-hidden />
-              Optional paddle rentals
-            </li>
-          </ul>
         </div>
 
         {/* ============================================================
