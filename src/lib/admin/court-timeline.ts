@@ -49,17 +49,6 @@ export function calendarAnchor(date: string) {
 
 export function dailyScheduleCourts(data: Awaited<ReturnType<typeof getDailyOccupancy>>, events: CalendarEvent[], closures: ClosureRow[], from: number, to: number): TimelineCourt[] {
   const courts = occupancyCourts(data);
-  for (const event of events.filter(e => e.status !== "Approved" && e.status !== "Pending")) {
-    for (const range of slotRanges(event.courtSlots)) {
-      if (range.start >= to || range.end <= from) continue;
-      let court = courts.find(c => c.id === range.courtId);
-      if (!court) {
-        court = { id: range.courtId, name: event.courtSlots.find(s => s.courtId === range.courtId)!.courtName, blocks: [], inactive: true };
-        courts.push(court);
-      }
-      court.blocks.push({ id: `${event.id}:${range.courtId}:${range.start}`, bookingId: event.id, name: event.fullName, status: event.status, start: range.start, end: range.end });
-    }
-  }
   for (const court of courts) {
     for (const closure of closures) {
       const start = Date.parse(closure.startAt), end = Date.parse(closure.endAt);

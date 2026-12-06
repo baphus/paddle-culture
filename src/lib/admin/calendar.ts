@@ -64,7 +64,8 @@ async function buildEvents(
     const { data, error: bookingError } = await db
       .from("bookings")
       .select("id,full_name,status,total")
-      .in("id", bookingIds.slice(i, i + 100));
+      .in("id", bookingIds.slice(i, i + 100))
+      .in("status", ["Approved", "Pending"]);
 
     if (bookingError) throw new Error(bookingError.message);
     if (data) bookingRows.push(...(data as BookingRow[]));

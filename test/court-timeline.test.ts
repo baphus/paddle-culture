@@ -39,14 +39,12 @@ test("overlapping historical bookings get separate lanes; adjacent bookings shar
   assert.deepEqual(blockLanes([{ start: 0, end: 3 }, { start: 1, end: 2 }, { start: 3, end: 4 }]), [{ lane: 0, lanes: 2 }, { lane: 1, lanes: 2 }, { lane: 0, lanes: 1 }]);
 });
 
-test("cross-month selection loads matching month and preserves its rejected booking", () => {
+test("cross-month selection loads matching month without historical bookings", () => {
   assert.deepEqual(calendarAnchor("2026-12-01"), { anchor: "2026-12-01", year: 2026, month: 12 });
   assert.deepEqual(calendarAnchor("2027-01-01"), { anchor: "2027-01-01", year: 2027, month: 1 });
   const from = Date.parse("2026-12-01T00:00:00+08:00");
   const event = { id: "rejected", fullName: "Customer", courts: "Court 1", status: "Rejected", date: "2026-12-01", slotLabels: [], slotStarts: [], total: "100", courtSlots: [{ courtId: "one", courtName: "Court 1", start: "2026-12-01T09:00:00+08:00" }] };
-  const courts = dailyScheduleCourts({ starts: [], courts: [] }, [event], [], from, from + 86_400_000);
-  assert.equal(courts[0]!.blocks[0]!.bookingId, "rejected");
-  assert.equal(courts[0]!.blocks[0]!.status, "Rejected");
+  assert.deepEqual(dailyScheduleCourts({ starts: [], courts: [] }, [event], [], from, from + 86_400_000), []);
 });
 
 test("selected date label and strip stay on selected date across year boundary", () => {
